@@ -904,7 +904,6 @@ local function ReadWeaponCoating()
     if issecretvalue and issecretvalue(remainingMs) then remainingMs = nil end
     return status, remainingMs
 end
-
 local function UpdateConsumableGlows()
     if not profile then return end
     for _, effect in ipairs(consumeState.effects) do
@@ -2770,6 +2769,10 @@ local function DebugState()
     end
 end
 SlashCmdList.WARLOCKHUD = function(message)
+    if message == "rctest" and WarlockHudReadyCheck then
+        WarlockHudReadyCheck.StartTest()
+        return
+    end
     if message == "petbuffs" then
         WarlockHudDebug.TracePetBuffs(Report)
         return
@@ -2889,6 +2892,8 @@ WarlockHudAPI = {
         return order
     end,
     CooldownKeys = COOLDOWN_KEYS,
+    GetWeaponCoatingStatus = ReadWeaponCoating,
+    GetWeaponCoating = ReadWeaponCoating,
     WarlockCooldowns = WarlockHudPlayerEffects.WarlockCooldowns,
     PetCooldowns = WarlockHudPlayerEffects.PetCooldowns,
     PetSpellID = PetSpellID,
