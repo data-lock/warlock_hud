@@ -5,7 +5,8 @@ local ICON_SIZE = 48
 local COOLDOWN_ICON_SIZE = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
-    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil", "manaregen",
+    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil",
+    "manaregen", "owl", "wickedregen", "greaterfortitude", "phalanx", "whale",
 }, glows = {} }
 local PROC_ICON_SIZE = 32
 -- Adjacent one-pixel borders overlap to form one shared divider.
@@ -67,6 +68,8 @@ consumeState.effects = WarlockHudPlayerEffects.Consumables
 consumeState.oilEnchantIDs = WarlockHudPlayerEffects.OilEnchantIDs
 consumeState.firestoneEnchantIDs = WarlockHudPlayerEffects.FirestoneEnchantIDs
 consumeState.spellstoneEnchantIDs = WarlockHudPlayerEffects.SpellstoneEnchantIDs
+consumeState.firestoneEnchantIconID = WarlockHudPlayerEffects.FirestoneEnchantIconID
+consumeState.spellstoneEnchantIconID = WarlockHudPlayerEffects.SpellstoneEnchantIconID
 local buffIDs = {}
 local buffSlotCreated = {}
 
@@ -360,7 +363,8 @@ local function VisibleOrder(order)
             hasSpell = KnownSpellID(19028) == true
         elseif key == "conflagrate" then
             hasSpell = WarlockHudRowVisibility.ConflagrateSpellID() ~= nil
-        elseif key == "deathcoil" or key == "shadowward" then
+        elseif key == "deathcoil" or key == "shadowward"
+            or key == "soulfire" or key == "feldomination" then
             hasSpell = false
             for _, spell in ipairs(WarlockHudPlayerEffects.WarlockCooldowns) do
                 if spell.key == key then
@@ -573,7 +577,10 @@ local function UpdateVisualState()
         entry.border:SetAlpha(hasAttackableTarget and 1 or 0.5)
     end
     for _, entry in ipairs(itemIcons) do
-        entry.icon:SetAlpha(1)
+        local soulstonePulsing = entry.stone
+            and entry.stone.name == "Soulstone"
+            and entry.glow and entry.glow:IsShown()
+        if not soulstonePulsing then entry.icon:SetAlpha(1) end
         entry.border:SetAlpha(1)
     end
 end
@@ -632,8 +639,20 @@ local function UpdateStones()
             cooldownActive = duration > 0 and start + duration > GetTime()
         end
         if start and duration then
-            -- The widget accepts cooldown values without inspecting them in Lua.
-            pcall(entry.cooldown.SetCooldown, entry.cooldown, start, duration)
+            -- Avoid restarting the native swipe every polling tick. Keep secret
+            -- cooldown values on the widget's native path without comparing them.
+            local readable = not issecretvalue
+                or (not issecretvalue(start) and not issecretvalue(duration))
+            local changed = not readable or entry.lastCooldownStart ~= start
+                or entry.lastCooldownDuration ~= duration
+            if changed then
+                local ok = pcall(entry.cooldown.SetCooldown,
+                    entry.cooldown, start, duration)
+                if ok and readable then
+                    entry.lastCooldownStart = start
+                    entry.lastCooldownDuration = duration
+                end
+            end
         end
         if entry.stone.name == "Soulstone" then
             local ready
@@ -649,7 +668,11 @@ local function UpdateStones()
                 and WarlockHudSoulstoneAssignmentTarget()
             local status = target and WarlockHudSoulstoneAuraStatus
                 and WarlockHudSoulstoneAuraStatus(target)
-            local flash = target and status == false and ready == true
+            local stones = profile.stones
+            local flashEnabled = not stones
+                or stones.soulstoneReadyFlash ~= false
+            local applied = status == true
+            local flash = flashEnabled and ready == true
             if WarlockHudSoulstoneWarningState then
                 WarlockHudSoulstoneWarningState.owned = owned
                 WarlockHudSoulstoneWarningState.ready = ready
@@ -662,15 +685,22 @@ local function UpdateStones()
                     and (tostring(start) .. "/" .. tostring(duration)) or "secret"
             end
             entry.glow:SetShown(flash and true or false)
-            entry.icon:SetDesaturated(not owned and not flash)
+            entry.icon:SetDesaturated(not (owned or applied or flash))
+            entry.icon:SetVertexColor(1, flash and 0.3 or 1,
+                flash and 0.3 or 1, 1)
             if not flash then entry.icon:SetAlpha(1) end
         else
             entry.icon:SetDesaturated(not owned)
         end
+        local reminderActive = entry.stone.name == "Soulstone"
+            and entry.glow and entry.glow:IsShown()
         local shown = not showOnlyActive or cooldownActive ~= false
+            or reminderActive
         if entry.icon then entry.icon:SetShown(shown) end
         if entry.border then entry.border:SetShown(shown) end
-        if entry.cooldown.SetShown then entry.cooldown:SetShown(shown) end
+        if entry.cooldown.SetShown then
+            entry.cooldown:SetShown(shown and not reminderActive)
+        end
         if entry.glow then entry.glow:SetShown(shown
             and entry.glow:IsShown()) end
     end
@@ -873,30 +903,43 @@ local function ReadWeaponCoating()
         return nil
     end
     local ok, status, remainingMs = pcall(function()
-        local enchants = C_Item.GetWeaponEnchantInfo(0)
-        if (issecretvalue and issecretvalue(enchants))
-            or type(enchants) ~= "table" then return nil end
         local oilFound = false
-        for _, enchant in ipairs(enchants) do
-            if (issecretvalue and issecretvalue(enchant))
-                or type(enchant) ~= "table" then return nil end
-            local present, enchantType, id = enchant.hasEnchant,
-                enchant.enchantType, enchant.enchantID
-            if issecretvalue and (issecretvalue(present)
-                or issecretvalue(enchantType) or issecretvalue(id)) then return nil end
-            if present and type(id) ~= "number" then return nil end
-            if present and consumeState.firestoneEnchantIDs[id] then
-                local timeLeft = enchant.timeLeft
-                if issecretvalue and issecretvalue(timeLeft) then
-                    return "firestone"
+        local slots = { 0, 1, 2 }
+        for _, slot in ipairs(slots) do
+            local enchants = C_Item.GetWeaponEnchantInfo(slot)
+            if (issecretvalue and issecretvalue(enchants))
+                or type(enchants) ~= "table" then return nil end
+            for _, enchant in ipairs(enchants) do
+                if (issecretvalue and issecretvalue(enchant))
+                    or type(enchant) ~= "table" then return nil end
+                local present, enchantType, id, iconID = enchant.hasEnchant,
+                    enchant.enchantType, enchant.enchantID, enchant.enchantIconID
+                if issecretvalue and (issecretvalue(present)
+                    or issecretvalue(enchantType) or issecretvalue(id)
+                    or issecretvalue(iconID)) then return nil end
+                local firestoneIcon = iconID ~= nil
+                    and iconID == consumeState.firestoneEnchantIconID
+                local spellstoneIcon = iconID ~= nil
+                    and iconID == consumeState.spellstoneEnchantIconID
+                if present and type(id) ~= "number"
+                    and not firestoneIcon and not spellstoneIcon then
+                    return nil
                 end
-                return "firestone", type(timeLeft) == "number" and timeLeft or nil
+                if present and (consumeState.firestoneEnchantIDs[id]
+                    or firestoneIcon) then
+                    local timeLeft = enchant.timeLeft
+                    if issecretvalue and issecretvalue(timeLeft) then
+                        return "firestone"
+                    end
+                    return "firestone", type(timeLeft) == "number" and timeLeft or nil
+                end
+                if present and consumeState.spellstoneEnchantIDs
+                    and (consumeState.spellstoneEnchantIDs[id]
+                        or spellstoneIcon) then
+                    return "spellstone"
+                end
+                if present and consumeState.oilEnchantIDs[id] then oilFound = true end
             end
-            if present and consumeState.spellstoneEnchantIDs
-                and consumeState.spellstoneEnchantIDs[id] then
-                return "spellstone"
-            end
-            if present and consumeState.oilEnchantIDs[id] then oilFound = true end
         end
         return oilFound and "oil" or false
     end)
@@ -920,9 +963,12 @@ local function UpdateConsumableGlows()
     local oilGlow = consumeState.glows.wizardoil
     if oilGlow then
         local coating, remainingMs = ReadWeaponCoating()
-        SetMissingGlow(oilGlow, coating == "firestone" and true
-            or coating == "oil" and true or coating,
-            profile.colorActiveConsumes)
+        local coatingActive = coating == "firestone" or coating == "spellstone"
+            or coating == "oil"
+        local coatingStatus
+        if coatingActive then coatingStatus = true
+        elseif coating == false then coatingStatus = false end
+        SetMissingGlow(oilGlow, coatingStatus, profile.colorActiveConsumes)
         if coating ~= nil and consumeState.oilIcon then
             consumeState.coating = coating
             local texture = coating == "firestone" and consumeState.firestoneTexture
@@ -2732,6 +2778,26 @@ local function DebugState()
             .. (profile.consumesEnabled ~= false and "on" or "off")
             .. "; " .. table.concat(consumeStates, ", "))
         output("Consumes slots: " .. table.concat(consumeSlots, ", "))
+        local sacrificeStates = {}
+        for _, key in ipairs(SACRIFICE_KEYS) do
+            local buff = SACRIFICE_BUFFS[key]
+            local ids = {}
+            for _, spellID in ipairs(buff.ids) do
+                ids[#ids + 1] = tostring(spellID)
+            end
+            local state = ReadDemonologyBuff(buff)
+            local active = state == true and "active"
+                or state == false and "inactive" or "unknown"
+            local holder = groupBuffIcons.holders
+                and groupBuffIcons.holders[key]
+            sacrificeStates[#sacrificeStates + 1] = key .. "="
+                .. (Enabled(key) and "on" or "off") .. "/"
+                .. active .. "/slot-"
+                .. (buffSlotCreated[key] and "built" or "absent")
+                .. "/holder-" .. (holder and "built" or "absent")
+                .. "/IDs-" .. table.concat(ids, ",")
+        end
+        output("Demonic Sacrifice: " .. table.concat(sacrificeStates, "; "))
     end
     output("Trackers: target " .. (container and "ready" or "not initialized")
         .. ", player " .. (playerAuraContainer and "ready" or "not initialized")

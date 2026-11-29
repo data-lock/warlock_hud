@@ -1,5 +1,69 @@
 # Changelog
 
+## v1.1.23
+
+- Add separate consume trackers for Elixir of the Owl, Wicked Regeneration,
+  Greater Fortitude, Phalanx, and Whale, with configurable visibility and
+  reminders.
+- Expand and reorganize the Consumes settings grid to fit the additional icons.
+- Recognize additional Forever aura names for Shadow Power, Fire Power, and
+  Mageblood elixirs.
+
+See `releases/v1.1.23.md` for release notes.
+
+## v1.1.22
+
+- Raise the default yellow Soul Shard warning threshold from 18 to 24 and migrate profiles at the previous default pair (4/18). Other thresholds remain unchanged.
+
+See `releases/v1.1.22.md` for release notes.
+
+## v1.1.21
+
+- Add Soul Fire (both Forever spell ranks) and Fel Domination cooldowns to the
+  configurable Utility row. Fel Domination appears when its talent is learned.
+
+See `releases/v1.1.21.md` for release notes.
+
+## v1.1.20
+
+- Recognize all Firestone weapon enchant ranks, including Forever Rank 2 (enchant ID 1823), with an icon fallback.
+- Extend Spellstone recognition to Forever's rank effect IDs while retaining legacy enchant IDs and the icon fallback.
+
+See `releases/v1.1.20.md` for release notes.
+
+## v1.1.19
+
+- Add a Soulstone ready flash toggle to the Stones settings page; the reminder pulses when the cooldown is ready, even if you need to create or carry a Soulstone.
+- Keep Soulstone grey until one is owned or confirmed applied when the ready flash is disabled, and preserve normal item cooldown display outside the alert.
+- Smooth the Soulstone alert by avoiding repeated cooldown resets and competing alpha updates.
+
+See `releases/v1.1.19.md` for release notes.
+
+## v1.1.18
+
+- Improve Ritual of Summoning announcements by resolving the selected target's name when the cast event omits it.
+- Keep summon-queue recipient names as the preferred fallback.
+
+See `releases/v1.1.18.md` for release notes.
+
+## v1.1.17
+
+- Fix the weapon coating reminder to show Spellstone as active when detected, matching Firestone and Wizard Oil coloring.
+
+See `releases/v1.1.17.md` for release notes.
+
+## v1.1.16
+
+- Fix Spellstone weapon tracking on WoW: Forever by recognizing its enchant icon and checking all weapon slots.
+
+See `releases/v1.1.16.md` for release notes.
+
+## v1.1.15
+
+- Add Demonic Sacrifice diagnostics to `/whud debug`, including configured spell IDs, aura detection state, and Buff slot/holder status.
+
+See `releases/v1.1.15.md` for release notes.
+
 ## v1.1.14
 
 - Add a configurable low-health pet alert at 35% health: enable/disable, color, flash cycle, and minimum/maximum opacity are available under Pet Health Alert.

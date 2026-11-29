@@ -1,12 +1,16 @@
 -- Static player buff and proc definitions. Runtime aura handling stays in
 -- Warlock_Hud.lua so Blizzard continues to own native aura presentation.
 WarlockHudPlayerEffects = {
-    CooldownKeys = { "healthstone", "soulstone", "fear", "banish", "conflagrate", "deathcoil", "shadowward", "torment", "suffering", "phaseshift", "lashofpain", "soothingkiss", "devourmagic", "spelllock", "racial1", "racial2", "demon" },
+    CooldownKeys = { "healthstone", "soulstone", "fear", "banish", "conflagrate", "deathcoil", "shadowward", "soulfire", "feldomination", "torment", "suffering", "phaseshift", "lashofpain", "soothingkiss", "devourmagic", "spelllock", "racial1", "racial2", "demon" },
     WarlockCooldowns = {
         { key = "deathcoil", name = "Death Coil",
             ids = { 27223, 17926, 17925, 6789 } },
         { key = "shadowward", name = "Shadow Ward",
             ids = { 28610, 11740, 11739, 6229 } },
+        { key = "soulfire", name = "Soul Fire",
+            ids = { 17924, 6353 } },
+        { key = "feldomination", name = "Fel Domination",
+            ids = { 18708 } },
     },
     PetCooldowns = {
         { key = "torment", name = "Torment" },
@@ -124,25 +128,51 @@ WarlockHudPlayerEffects = {
             names = { "Lesser Arcane Elixir", "Arcane Elixir", "Greater Arcane Elixir" },
             ids = { [1250971] = true, [439959] = true, [11390] = true,
                 [16889] = true }, itemID = 13454 },
-        { key = "shadow", label = "Shadow Damage Elixir", names = { "Shadow Power" },
+        { key = "shadow", label = "Shadow Damage Elixir",
+            names = { "Shadow Power", "Elixir of Shadow Power" },
             ids = { [11474] = true }, itemID = 9264 },
         { key = "fire", label = "Fire Damage Elixir",
-            names = { "Fire Power", "Greater Firepower" },
+            names = { "Fire Power", "Greater Firepower", "Elixir of Fire Power" },
             ids = { [7844] = true, [26276] = true }, itemID = 21546 },
+        { key = "owl", label = "Elixir of the Owl", names = { "Elixir of the Owl" },
+            ids = { [1250940] = true }, itemID = 250337 },
         { key = "manaregen", label = "Mana Regeneration",
             names = { "Minor Mageblood Elixir", "Lesser Mageblood Elixir",
-                "Mana Regeneration", "Greater Mageblood Elixir" },
+                "Mageblood Elixir", "Mana Regeneration", "Greater Mageblood Elixir" },
             learnNames = { "Greater Mageblood Elixir" },
             ids = { [1250942] = true, [1250944] = true, [24363] = true },
             itemID = 20007 },
+        { key = "wickedregen", label = "Elixir of Wicked Regeneration",
+            names = { "Elixir of Wicked Regeneration" },
+            ids = { [1250932] = true }, itemID = 250336 },
+        { key = "greaterfortitude", label = "Elixir of Greater Fortitude",
+            names = { "Elixir of Greater Fortitude" },
+            ids = { [1250931] = true }, itemID = 250335 },
+        { key = "phalanx", label = "Elixir of the Phalanx",
+            names = { "Elixir of the Phalanx" },
+            ids = { [1250920] = true }, itemID = 250329 },
+        { key = "whale", label = "Elixir of the Whale",
+            names = { "Elixir of the Whale" },
+            ids = { [1250797] = true }, itemID = 250348 },
     },
     OilEnchantIDs = { [2623] = true, [2626] = true,
         [2627] = true, [2628] = true },
-    -- Confirmed from C_Item.GetWeaponEnchantInfo(0) in Forever.
-    FirestoneEnchantIDs = { [1803] = true },
-    -- Spellstone weapon enchant ranks.
+    -- Classic and Forever weapon-enchant IDs for Firestone ranks 1-5 and
+    -- the higher-rank Firestones. Forever Rank 2 reports ID 1823.
+    FirestoneEnchantIDs = {
+        [1803] = true, [1823] = true, [1824] = true, [1825] = true,
+        [2645] = true, [3597] = true, [3609] = true, [3610] = true,
+        [3611] = true, [3612] = true, [3613] = true, [3614] = true,
+    },
+    FirestoneEnchantIconID = 134085,
+    -- Classic Spellstone enchant IDs plus Forever's rank effect spell IDs,
+    -- in case GetWeaponEnchantInfo reports the effect rather than legacy ID.
     SpellstoneEnchantIDs = {
         [3615] = true, [3616] = true, [3617] = true,
         [3618] = true, [3619] = true, [3620] = true,
+        [1237152] = true, [1237156] = true, [1237159] = true,
     },
+    -- Forever's Spellstone item/enchant icon. Some builds expose the Forever
+    -- effect rather than one of the legacy enchant IDs above.
+    SpellstoneEnchantIconID = 134131,
 }
