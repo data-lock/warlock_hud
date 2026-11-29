@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.23
+
+- Add separate consume trackers for Elixir of the Owl, Wicked Regeneration,
+  Greater Fortitude, Phalanx, and Whale, with configurable visibility and
+  reminders.
+- Expand and reorganize the Consumes settings grid to fit the additional icons.
+- Recognize additional Forever aura names for Shadow Power, Fire Power, and
+  Mageblood elixirs.
+
+See `releases/v1.1.23.md` for release notes.
+
 ## v1.1.22
 
 - Raise the default yellow Soul Shard warning threshold from 18 to 24 and migrate profiles at the previous default pair (4/18). Other thresholds remain unchanged.

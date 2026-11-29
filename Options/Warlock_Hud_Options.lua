@@ -31,6 +31,9 @@ local LABELS = {
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
     wizardoil = "Weapon Buff", manaregen = "Mana Regeneration",
+    owl = "Elixir of the Owl", wickedregen = "Elixir of Wicked Regeneration",
+    greaterfortitude = "Elixir of Greater Fortitude",
+    phalanx = "Elixir of the Phalanx", whale = "Elixir of the Whale",
     racial1 = "Racial ability 1", racial2 = "Racial ability 2",
     fort = "Fortitude", motw = "Mark of the Wild", int = "Intellect",
     spirit = "Spirit", kings = "Kings", salv = "Salvation",
@@ -40,7 +43,9 @@ local LABELS = {
 }
 local TILE_LABELS = { motw = "Wild", breath = "Breath",
     spelldamage = "Spell Dmg", shadow = "Shadow", fire = "Fire",
-    wizardoil = "Weapon", manaregen = "Mana",
+    wizardoil = "Weapon", manaregen = "Mana", owl = "Owl",
+    wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
+    phalanx = "Phalanx", whale = "Whale",
     demonicbrand = "Brand", demon = "Missing Demon" }
 
 local ICON_HELP = {
@@ -84,6 +89,11 @@ local ICON_HELP = {
     fire = "Fire Power or Greater Firepower elixir effect. Native aura countdown.",
     wizardoil = "Wizard Oil, Firestone, or Spellstone on your weapon. Firestone shows its remaining time when readable. Available before learning a stone spell; protected states may delay updates.",
     manaregen = "Mageblood family effects, including Mana Regeneration. Native aura countdown.",
+    owl = "Tracks Elixir of the Owl with its native aura countdown.",
+    wickedregen = "Tracks Elixir of Wicked Regeneration with its native aura countdown.",
+    greaterfortitude = "Tracks Elixir of Greater Fortitude with its native aura countdown.",
+    phalanx = "Tracks Elixir of the Phalanx with its native aura countdown.",
+    whale = "Tracks Elixir of the Whale with its native aura countdown.",
     fort = "Includes Power Word: Fortitude and Prayer of Fortitude.",
     motw = "Includes Mark of the Wild and Gift of the Wild.",
     int = "Includes Arcane Intellect and Arcane Brilliance.",
@@ -292,6 +302,8 @@ local function IconForKey(key)
         armor = 706, wellfed = 19705, flask = 17628,
         spelldamage = 16889, shadow = 11474, fire = 26276,
         manaregen = 24363,
+        owl = 1250940, wickedregen = 1250932, greaterfortitude = 1250931,
+        phalanx = 1250920, whale = 1250797,
         demon = 5500, burningshadow = 18789, felstamina = 18790,
         touchoffire = 18791, felenergy = 18792, soullink = 19028,
         fort = 1243, motw = 1126, int = 1459,
@@ -299,6 +311,14 @@ local function IconForKey(key)
         thorns = 467, breath = 5697,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
     }
+    local itemIDs = {
+        owl = 250337, wickedregen = 250336, greaterfortitude = 250335,
+        phalanx = 250329, whale = 250348,
+    }
+    if itemIDs[key] and C_Item and C_Item.GetItemIconByID then
+        local itemIcon = C_Item.GetItemIconByID(itemIDs[key])
+        if itemIcon then return itemIcon end
+    end
     if spellIDs[key] and api.PetSpellID and C_Spell
         and C_Spell.GetSpellTexture then
         for _, petSpell in ipairs(api.PetCooldowns or {}) do

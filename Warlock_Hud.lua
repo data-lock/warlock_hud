@@ -5,7 +5,8 @@ local ICON_SIZE = 48
 local COOLDOWN_ICON_SIZE = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
-    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil", "manaregen",
+    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil",
+    "manaregen", "owl", "wickedregen", "greaterfortitude", "phalanx", "whale",
 }, glows = {} }
 local PROC_ICON_SIZE = 32
 -- Adjacent one-pixel borders overlap to form one shared divider.

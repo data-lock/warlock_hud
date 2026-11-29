@@ -64,7 +64,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
     Text(consumeLayout, "Icon size", 20, -125, "GameFontNormal")
     SizeSlider(consumeLayout, "Consume icon size", "consumeSize", 16, 64, 20, -150)
     local trackedFrame = CreateFrame("Frame", nil, consumeLayout)
-    trackedFrame:SetSize(504, 68)
+    trackedFrame:SetSize(504, 144)
     trackedFrame:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 50, -221)
     local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
     trackedBackground:SetAllPoints(trackedFrame)
@@ -81,7 +81,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
     end
     OrderSection(consumeLayout, "Tracked consumables", "consumeOrder", api.ConsumeKeys,
-        -185, 7, function()
+        -185, 6, function()
             local defaults = DefaultProfile()
             ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
             for _, key in ipairs(api.ConsumeKeys) do
@@ -90,19 +90,22 @@ function WarlockHudOptionsRows.BuildConsumes(context)
             Profile().consumeReminders = defaults.consumeReminders
             Profile().colorActiveConsumes = nil
             MarkChanged()
-        end, 127, 68, true, true, 50, 50)
-    Text(consumeLayout, "Reminder settings", 20, -300, "GameFontNormal")
+        end, 80, 68, true, true, 74, 70)
+    Text(consumeLayout, "Reminder settings", 20, -380, "GameFontNormal")
     Text(consumeLayout, "Reminder checkboxes control flashing alerts only; tile checks control tracker visibility.",
-        20, -320, "GameFontHighlightSmall")
+        20, -400, "GameFontHighlightSmall")
     for index, option in ipairs({
         { "wellfed", "Well Fed" }, { "flask", "Flask" },
         { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
         { "fire", "Fire Damage" }, { "wizardoil", "Weapon Buff" },
-        { "manaregen", "Mana Regeneration" },
+        { "manaregen", "Mana Regeneration" }, { "owl", "Owl" },
+        { "wickedregen", "Wicked Regen" },
+        { "greaterfortitude", "Greater Fortitude" },
+        { "phalanx", "Phalanx" }, { "whale", "Whale" },
     }) do
         local key, label = option[1], option[2]
-        Check(consumeLayout, 20 + ((index - 1) % 3) * 225,
-            -343 - math.floor((index - 1) / 3) * 26, "Remind: " .. label,
+        Check(consumeLayout, 20 + ((index - 1) % 4) * 175,
+            -420 - math.floor((index - 1) / 4) * 26, "Remind: " .. label,
             function() return Profile().consumeReminders[key] == true end,
             function(value)
                 Profile().consumeReminders[key] = value
@@ -110,8 +113,8 @@ function WarlockHudOptionsRows.BuildConsumes(context)
             end, "Only flashes when this tracker is enabled and the effect is confirmed missing.",
             false)
     end
-    Text(consumeLayout, "Appearance", 20, -431, "GameFontNormal")
-    Check(consumeLayout, 125, -427, "Color when active; grey when missing",
+    Text(consumeLayout, "Appearance", 20, -500, "GameFontNormal")
+    Check(consumeLayout, 125, -496, "Color when active; grey when missing",
         function() return Profile().colorActiveConsumes ~= false end,
         function(value)
             if value then Profile().colorActiveConsumes = nil
@@ -128,7 +131,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         Profile().showOutOfCombat.consumes = nil
         Profile().colorActiveConsumes = nil
         MarkChanged()
-    end, 450, -425)
+    end, 450, -496)
     return consumeLayout
 end
 
