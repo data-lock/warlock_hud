@@ -16,7 +16,8 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local spellGroups = {
         { title = "Core Effects", x = 20, y = -90,
             contains = function(spell)
-                return spell.slot == 1 or spell.slot == 5 or spell.slot == 6 or spell.slot == 7
+                return spell.slot == 1 or spell.slot == 5 or spell.slot == 6
+                    or spell.slot == 7 or spell.slot == 8
             end },
         { title = "Banes", x = 20, y = -265, spacing = 28,
             contains = function(spell) return spell.slot == 2 end },
@@ -92,6 +93,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         elseif spell.slot == 4 then
             return "Drains share one Target DoTs icon slot. Enable this aura to make it eligible."
         elseif spell.talentEffect then
+            if spell.name == "Improved Shadow Bolt" then
+                return "Tracks Shadow Vulnerability for 12 seconds after a critical Shadow Bolt when Improved Shadow Bolt is talented."
+            end
             return "Tracks Demonic Brand when talented. Blizzard renders its duration; remaining attack counts need in-game verification."
         end
         return "Shows this aura on Target DoTs when active."

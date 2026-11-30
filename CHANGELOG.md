@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.24
+
+- Add Improved Shadow Bolt tracking for its 12-second Shadow Vulnerability
+  target effect. The tracker is available in Tracked Auras and appears when
+  the talent is learned.
+- Track the Shadow and Flame talent's Shadow and Flame effects as separate
+  procs, each with its own native aura icon and countdown.
+
+See `releases/v1.1.24.md` for release notes.
+
 ## v1.1.23
 
 - Add separate consume trackers for Elixir of the Owl, Wicked Regeneration,
