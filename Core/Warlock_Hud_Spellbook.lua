@@ -67,6 +67,58 @@ local function KnowsDemonicBrand()
     return KnownSpellID(1293695) == true
 end
 
+local function KnowsShadowAndFlame()
+    -- The talent and its passive override are not always exposed as learned
+    -- spellbook entries, so prefer the active Destruction talent group.
+    if KnownSpellID(426316) == true or KnownSpellID(426449) == true then
+        return true
+    end
+    local talentName = "Shadow and Flame"
+    if C_Spell and C_Spell.GetSpellName then
+        local ok, localizedName = pcall(C_Spell.GetSpellName, 426316)
+        if ok and localizedName and (not issecretvalue or not issecretvalue(localizedName)) then
+            talentName = localizedName
+        end
+    end
+    if GetNumTalents and GetTalentInfo then
+        local ok, count = pcall(GetNumTalents, 3)
+        if ok and type(count) == "number" then
+            for index = 1, count do
+                local found, name, _, _, _, rank = pcall(GetTalentInfo, 3, index)
+                if found and name == talentName then
+                    return type(rank) == "number" and rank > 0
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function KnowsImprovedShadowBolt()
+    -- This passive talent applies a separate target aura. Check the active
+    -- Destruction tree so the target slot only appears for talented builds.
+    if KnownSpellID(17793) == true then return true end
+    local talentName = "Improved Shadow Bolt"
+    if C_Spell and C_Spell.GetSpellName then
+        local ok, localizedName = pcall(C_Spell.GetSpellName, 17793)
+        if ok and localizedName and (not issecretvalue or not issecretvalue(localizedName)) then
+            talentName = localizedName
+        end
+    end
+    if GetNumTalents and GetTalentInfo then
+        local ok, count = pcall(GetNumTalents, 3)
+        if ok and type(count) == "number" then
+            for index = 1, count do
+                local found, name, _, _, _, rank = pcall(GetTalentInfo, 3, index)
+                if found and name == talentName then
+                    return type(rank) == "number" and rank > 0
+                end
+            end
+        end
+    end
+    return false
+end
+
 local function ConflagrateSpellID()
     local spellID = C_Spell and C_Spell.GetSpellIDForSpellIdentifier
         and C_Spell.GetSpellIDForSpellIdentifier("Conflagrate")
@@ -118,6 +170,8 @@ WarlockHudSpellbook.KnownSpellID = KnownSpellID
 WarlockHudSpellbook.KnownSpell = KnownSpell
 WarlockHudSpellbook.LearnedAnySpell = LearnedAnySpell
 WarlockHudSpellbook.KnowsDemonicBrand = KnowsDemonicBrand
+WarlockHudSpellbook.KnowsShadowAndFlame = KnowsShadowAndFlame
+WarlockHudSpellbook.KnowsImprovedShadowBolt = KnowsImprovedShadowBolt
 WarlockHudSpellbook.ConflagrateSpellID = ConflagrateSpellID
 WarlockHudSpellbook.PetSpellID = PetSpellID
 WarlockHudSpellbook.CastSpellTexture = CastSpellTexture

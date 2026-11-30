@@ -46,7 +46,8 @@ WarlockHudPlayerEffects = {
         [5] = { { "Will of the Forsaken", 7744 }, { "Cannibalize", 20577 } },
         [8] = { { "Berserking", 20554 }, { "Rapid Regeneration", 1260270 } },
     },
-    ProcKeys = { "powerinfusion", "nightfall", "decimation", "soulharvest" },
+    ProcKeys = { "powerinfusion", "nightfall", "decimation", "soulharvest",
+        "shadowandflame_shadow", "shadowandflame_flame" },
     BuffKeys = { "fort", "motw", "int", "spirit", "kings", "salv", "armor", "thorns", "burningshadow", "felstamina", "touchoffire", "felenergy", "soullink", "breath" },
     Procs = {
         { key = "powerinfusion", name = "Power Infusion", ids = { 10060 } },
@@ -55,6 +56,10 @@ WarlockHudPlayerEffects = {
         { key = "decimation", name = "Decimation", ids = { 440873 } },
         -- 437032 is the passive talent; this is its active 10-second proc.
         { key = "soulharvest", name = "Soul Harvest", ids = { 1242853 } },
+        -- Shadow and Flame grants these 20-second buffs after Conflagrate
+        -- (Shadow) and Shadowburn (Flame). Both are talent-gated in the HUD.
+        { key = "shadowandflame_shadow", name = "Shadow", ids = { 1293816 } },
+        { key = "shadowandflame_flame", name = "Flame", ids = { 426311 } },
     },
     Buffs = {
         { key = "fort", name = "Fortitude", casterClass = "PRIEST",
