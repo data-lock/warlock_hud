@@ -289,6 +289,8 @@ local KnownSpellID = WarlockHudSpellbook.KnownSpellID
 local KnownSpell = WarlockHudSpellbook.KnownSpell
 local LearnedAnySpell = WarlockHudSpellbook.LearnedAnySpell
 local KnowsDemonicBrand = WarlockHudSpellbook.KnowsDemonicBrand
+local KnowsShadowAndFlame = WarlockHudSpellbook.KnowsShadowAndFlame
+local KnowsImprovedShadowBolt = WarlockHudSpellbook.KnowsImprovedShadowBolt
 local PetSpellID = WarlockHudSpellbook.PetSpellID
 local DRAIN_SOUL_SPELL
 for _, spell in ipairs(SPELLS) do
@@ -344,6 +346,11 @@ local function VisibleOrder(order)
         local hasSpell = true
         if key == "demonicbrand" then
             hasSpell = KnowsDemonicBrand() and Enabled("Demonic Brand")
+        elseif key == "improvedshadowbolt" then
+            hasSpell = KnowsImprovedShadowBolt()
+        elseif key == "shadowandflame_shadow"
+            or key == "shadowandflame_flame" then
+            hasSpell = KnowsShadowAndFlame()
         elseif key == "fear" or key == "banish" or MAIN_KEY_SET[key] then
             hasSpell = false
             for _, spell in ipairs(SPELLS) do
@@ -1809,8 +1816,14 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
         local includeSpellIDs = {}
         local currentSpellID = C_Spell and C_Spell.GetSpellIDForSpellIdentifier
             and C_Spell.GetSpellIDForSpellIdentifier(spell.name)
+        local talentKnown = spell.name == "Demonic Brand" and KnowsDemonicBrand()
+            or spell.name == "Improved Shadow Bolt" and KnowsImprovedShadowBolt()
         local available = Enabled(spell.name)
-            and (spell.talentEffect and KnowsDemonicBrand() or KnownSpell(spell))
+        if spell.talentEffect then
+            available = available and talentKnown
+        else
+            available = available and KnownSpell(spell)
+        end
         for _, spellID in ipairs(spell.ids) do
             includeSpellIDs[spellID] = true
         end
@@ -1852,8 +1865,10 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                 end
                 icons[#icons + 1] = {
                     spell = spell, key = groupKey,
-                    rangeSpell = spell.talentEffect and { name = "Searing Pain" }
-                        or preview,
+                    rangeSpell = spell.name == "Demonic Brand"
+                        and { name = "Searing Pain" }
+                        or spell.name == "Improved Shadow Bolt"
+                            and { name = "Shadow Bolt" } or preview,
                     icon = icon, border = MakeBorder(anchor, x, iconSize),
                 }
                 baseCreated[groupKey] = true

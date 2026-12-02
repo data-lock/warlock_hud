@@ -10,6 +10,7 @@ local NUMERIC_DEFAULTS = {
 local LABELS = {
     corruption = "Corruption", bane = "Banes", curse = "Curses", drain = "Drains",
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
+    improvedshadowbolt = "Improved Shadow Bolt",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
     banish = "Banish",
     conflagrate = "Conflagrate",
@@ -40,13 +41,16 @@ local LABELS = {
     thorns = "Thorns", breath = "Unending Breath",
     powerinfusion = "Power Infusion", nightfall = "Nightfall",
     decimation = "Decimation", soulharvest = "Soul Harvest",
+    shadowandflame_shadow = "Shadow and Flame: Shadow",
+    shadowandflame_flame = "Shadow and Flame: Flame",
 }
 local TILE_LABELS = { motw = "Wild", breath = "Breath",
     spelldamage = "Spell Dmg", shadow = "Shadow", fire = "Fire",
     wizardoil = "Weapon", manaregen = "Mana", owl = "Owl",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
     phalanx = "Phalanx", whale = "Whale",
-    demonicbrand = "Brand", demon = "Missing Demon" }
+    demonicbrand = "Brand", improvedshadowbolt = "Shadow Vulnerability",
+    demon = "Missing Demon" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -56,6 +60,7 @@ local ICON_HELP = {
     drain = "Drains share one Target DoTs icon slot. Choose its idle image on Tracked Auras.",
     siphonlife = "Siphon Life appears when talented and tracks its target DoT.",
     demonicbrand = "Tracks the Demonic Brand target effect when talented. Blizzard renders its duration; remaining attack counts need in-game verification.",
+    improvedshadowbolt = "Tracks the 12-second Shadow Vulnerability target effect from Improved Shadow Bolt when talented.",
     healthstone = "Hidden until Create Healthstone is learned by default. Enable it early to arrange the icon; shows its item cooldown.",
     soulstone = "Hidden until Create Soulstone is learned by default. Enable it early to arrange the icon; shows its item cooldown.",
     soulshards = "Hidden until Drain Soul is learned by default. Enable it early to arrange the icon.",
@@ -106,6 +111,8 @@ local ICON_HELP = {
     nightfall = "Shows Shadow Trance while active, with a pulsing countdown.",
     decimation = "Shows your active Decimation Soul Fire buff with its native countdown.",
     soulharvest = "Shows Soul Harvest for 10 seconds after a Drain Soul kill, with its native countdown.",
+    shadowandflame_shadow = "Tracks the 20-second Shadow and Flame buff after Conflagrate, when the talent is learned.",
+    shadowandflame_flame = "Tracks the 20-second Shadow and Flame buff after Shadowburn, when the talent is learned.",
 }
 
 local function Profile()
@@ -311,6 +318,8 @@ local function IconForKey(key)
         spirit = 14752, kings = 20217, salv = 1038,
         thorns = 467, breath = 5697,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
+        shadowandflame_shadow = 1293816, shadowandflame_flame = 426311,
+        improvedshadowbolt = 17794,
     }
     local itemIDs = {
         owl = 250337, wickedregen = 250336, greaterfortitude = 250335,

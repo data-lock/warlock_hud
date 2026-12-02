@@ -19,13 +19,19 @@ WarlockHudEffects = {
         -- Brand is a target effect, not periodic damage. The aura ID differs
         -- from the talent spell and the pet's consumption effect.
         { name = "Demonic Brand", slot = 7, ids = { 1293696 }, talentEffect = true },
+        -- Forever's Improved Shadow Bolt applies Shadow Vulnerability for 12s.
+        -- IDs cover the rank-specific triggered auras.
+        { name = "Improved Shadow Bolt", slot = 8,
+            ids = { 17794, 17795, 17796, 17797, 17798, 17799 },
+            talentEffect = true },
         { name = "Fear", group = 2, slot = 3, ids = { 5782, 6213, 6215 } },
         { name = "Banish", group = 2, slot = 3, ids = { 710, 18647 } },
     },
-    MainKeys = { "corruption", "bane", "curse", "drain", "immolate", "siphonlife", "demonicbrand" },
+    MainKeys = { "corruption", "bane", "curse", "drain", "immolate", "siphonlife", "demonicbrand", "improvedshadowbolt" },
     DefaultSlots = { bane = 2, curse = 3, drain = 4 },
     PreviewSpellIDs = {
         corruption = 6222, bane = 1014, drain = 1120, immolate = 348,
         siphonlife = 18265, demonicbrand = 1293696,
+        improvedshadowbolt = 17794,
     },
 }

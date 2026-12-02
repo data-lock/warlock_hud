@@ -22,6 +22,12 @@ def manifest():
         Path("Textures/ThreatDot.tga"),
         Path("Textures/WelcomeBasic.tga"),
         Path("Textures/WelcomeAdvanced.tga"),
+        Path("Textures/ReadyCheck/Ready.tga"),
+        Path("Textures/ReadyCheck/Missing.tga"),
+        Path("Textures/ReadyCheck/Expiring.tga"),
+        Path("Textures/ReadyCheck/Unknown.tga"),
+        Path("Textures/ReadyCheck/Optional.tga"),
+        Path("Textures/ReadyCheck/NotApplicable.tga"),
         Path("README.md"),
         Path("LICENSE"),
     ))
