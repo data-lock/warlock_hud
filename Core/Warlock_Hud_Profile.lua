@@ -150,6 +150,59 @@ function WarlockHudProfile.CreateNormalizer(keys)
             p.consumesSchemaVersion = 1
         end
         if type(p.enabled) ~= "table" then p.enabled = {} end
+        if type(p.readyCheck) ~= "table" then p.readyCheck = {} end
+        local ready = p.readyCheck
+        if type(ready.required) ~= "table" then ready.required = {} end
+        if type(ready.display) ~= "table" then ready.display = {} end
+        local displayKeys = { "wellfed", "flask", "weaponCoating",
+            "spelldamage", "shadow", "fire", "owl", "manaregen",
+            "wickedregen", "greaterfortitude", "phalanx", "whale",
+            "armor", "int", "motw", "fort", "spirit", "kings", "salv",
+            "shards", "demon", "petHealth", "healthstone", "soulstone", "fishingrod" }
+        for _, key in ipairs({ "burningshadow", "felstamina", "touchoffire", "felenergy" }) do
+            displayKeys[#displayKeys + 1] = key
+        end
+        for _, key in ipairs(displayKeys) do
+            local value = ready.display[key]
+            if value ~= "show" and value ~= "hide" then ready.display[key] = nil end
+        end
+        local requiredDefaults = {
+            wellfed = true, flask = false, weaponCoating = true,
+            armor = true, shards = true, demon = true, petHealth = true,
+            healthstone = true, soulstone = false, fishingrod = true,
+            int = true, motw = true, fort = true, spirit = true,
+            kings = true, salv = true,
+        }
+        local legacyElixir = ready.elixirPreference == "greater_arcane"
+            and "spelldamage" or ready.elixirPreference
+        if ready.required.elixir == true then
+            legacyElixir = legacyElixir and legacyElixir ~= "none" and legacyElixir or "spelldamage"
+            if ready.required[legacyElixir] == nil then ready.required[legacyElixir] = true end
+        end
+        ready.required.elixir = nil
+        for _, key in ipairs({ "spelldamage", "shadow", "fire", "owl", "manaregen",
+            "wickedregen", "greaterfortitude", "phalanx", "whale" }) do
+            if ready.required[key] == nil then ready.required[key] = false end
+        end
+        for key, value in pairs(requiredDefaults) do
+            if ready.required[key] == nil then ready.required[key] = value end
+        end
+        if type(ready.groupBuffs) ~= "table" then ready.groupBuffs = {} end
+        for _, key in ipairs({ "int", "motw", "fort", "spirit", "kings", "salv" }) do
+            if ready.groupBuffs[key] == nil then ready.groupBuffs[key] = "provider" end
+            if ready.groupBuffs[key] ~= "always" and ready.groupBuffs[key] ~= "never"
+                and ready.groupBuffs[key] ~= "provider" then
+                ready.groupBuffs[key] = "provider"
+            end
+        end
+        ready.expiringMinutes = math.max(1, math.min(30,
+            math.floor((tonumber(ready.expiringMinutes) or 5) + 0.5)))
+        ready.expiringBlocks = ready.expiringBlocks == true
+        ready.enabled = ready.enabled ~= false
+        ready.autoOpen = ready.autoOpen ~= false
+        ready.showOptional = ready.showOptional ~= false
+        ready.shardReserve = math.max(0, math.min(64,
+            math.floor(tonumber(ready.shardReserve) or 8)))
         p.petHealthAlertEnabled = p.petHealthAlertEnabled ~= false
         local alertFrequency = tonumber(p.petHealthAlertFrequency) or 0.3
         p.petHealthAlertFrequency = math.max(0.15, math.min(1,

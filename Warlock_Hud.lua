@@ -1023,6 +1023,155 @@ local function ReadGroupBuff(buff)
     return false
 end
 
+local GroupCasterClasses
+local function ObserveAuraSet(unit, spellIDs, names)
+    if InCombatLockdown() or not C_UnitAuras
+        or not C_UnitAuras.GetPlayerAuraBySpellID
+        or (C_Secrets and C_Secrets.ShouldAurasBeSecret
+            and C_Secrets.ShouldAurasBeSecret()) then
+        return { known = false }
+    end
+    local uncertain = false
+    local function Snapshot(aura)
+        if not aura then return nil end
+        if issecretvalue and issecretvalue(aura) then uncertain = true; return nil end
+        local result = { active = true }
+        local fields = { "spellId", "name", "icon", "duration", "expirationTime" }
+        for _, key in ipairs(fields) do
+            local value = aura[key]
+            if issecretvalue and issecretvalue(value) then
+                if key == "duration" or key == "expirationTime" then
+                    result.durationUnavailable = true
+                else
+                    uncertain = true
+                    return nil
+                end
+            elseif key == "name" and type(value) == "string" then
+                result.name = value
+            elseif key == "icon" and (type(value) == "number" or type(value) == "string") then
+                result.icon = value
+            elseif key == "spellId" and type(value) == "number" then
+                result.spellID = value
+            elseif (key == "duration" or key == "expirationTime")
+                and type(value) == "number" then
+                result[key] = value
+            end
+        end
+        if result.expirationTime and result.duration and GetTime then
+            local now = GetTime()
+            if type(now) == "number" and not (issecretvalue and issecretvalue(now)) then
+                result.remaining = math.max(0, result.expirationTime - now)
+            else
+                result.durationUnavailable = true
+            end
+        else
+            result.durationUnavailable = true
+        end
+        return result
+    end
+    for spellID in pairs(spellIDs or {}) do
+        local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+        if not ok or (issecretvalue and issecretvalue(aura)) then
+            uncertain = true
+        elseif aura then
+            local snapshot = Snapshot(aura)
+            if snapshot then return { known = true, aura = snapshot } end
+        end
+    end
+    if names and C_UnitAuras.GetAuraDataBySpellName then
+        for _, name in ipairs(names) do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName,
+                unit or "player", name, "HELPFUL")
+            if not ok or (issecretvalue and issecretvalue(aura)) then
+                uncertain = true
+            elseif aura then
+                local snapshot = Snapshot(aura)
+                if snapshot then return { known = true, aura = snapshot } end
+            end
+        end
+    end
+    return { known = not uncertain, active = false }
+end
+
+local function ObserveReadyCheckEffect(key)
+    if key == "wellfed" then
+        return ObserveAuraSet("player", wellFedIDs, WELL_FED_NAMES)
+    end
+    for _, effect in ipairs(consumeState.effects) do
+        if effect.key == key then
+            local ids = {}
+            for spellID in pairs(effect.ids) do ids[spellID] = true end
+            if WarlockHudDB and WarlockHudDB.consumeIDs
+                and WarlockHudDB.consumeIDs[key] then
+                for spellID in pairs(WarlockHudDB.consumeIDs[key]) do ids[spellID] = true end
+            end
+            local names = {}
+            for _, name in ipairs(effect.names or {}) do names[#names + 1] = name end
+            for _, name in ipairs(effect.learnNames or {}) do names[#names + 1] = name end
+            return ObserveAuraSet("player", ids, names)
+        end
+    end
+    local buff
+    for _, entry in ipairs(WarlockHudPlayerEffects.Buffs) do
+        if entry.key == key then buff = entry; break end
+    end
+    if buff then return ObserveAuraSet("player", buffIDs[key], buff.names) end
+    if key == "armor" then
+        local ids = {}
+        for _, spellID in ipairs(ARMOR_IDS) do ids[spellID] = true end
+        return ObserveAuraSet("player", ids, { "Demon Armor", "Demon Skin" })
+    end
+    if key == "sacrifice" then
+        local combined = { known = true, active = false }
+        for _, sacrificeKey in ipairs(SACRIFICE_KEYS) do
+            local snapshot = ObserveReadyCheckEffect(sacrificeKey)
+            if not snapshot.known then combined.known = false end
+            if snapshot.aura then combined.active, combined.aura = true, snapshot.aura; return combined end
+        end
+        return combined
+    end
+    return { known = false }
+end
+
+local function ReadyCheckGroupProvider(key)
+    local byKey = { int = "MAGE", motw = "DRUID", fort = "PRIEST",
+        spirit = "PRIEST", kings = "PALADIN", salv = "PALADIN" }
+    local class = byKey[key]
+    if not class then return false end
+    local classes = GroupCasterClasses()
+    return classes and classes[class] == true or false
+end
+
+local function KnowsDemonicSacrificeTalent()
+    local spellKnown = KnownSpellID and KnownSpellID(18788)
+    if GetNumTalents and GetTalentInfo then
+        local localizedName
+        if C_Spell and C_Spell.GetSpellName then
+            local ok, name = pcall(C_Spell.GetSpellName, 18788)
+            if ok and not (issecretvalue and issecretvalue(name)) then
+                localizedName = name
+            end
+        elseif GetSpellInfo then
+            local ok, name = pcall(GetSpellInfo, 18788)
+            if ok and not (issecretvalue and issecretvalue(name)) then
+                localizedName = name
+            end
+        end
+        local ok, count = pcall(GetNumTalents, 2)
+        if ok and type(count) == "number" then
+            for index = 1, count do
+                local found, name, _, _, _, rank = pcall(GetTalentInfo, 2, index)
+                if found and (name == "Demonic Sacrifice"
+                    or (localizedName and name == localizedName)) then
+                    return type(rank) == "number" and rank > 0
+                end
+            end
+            if localizedName then return false end
+        end
+    end
+    return spellKnown == true
+end
+
 local function DemonPresence()
     if not UnitExists or not UnitIsDeadOrGhost then return nil end
     local ok, exists, dead = pcall(function()
@@ -1105,7 +1254,7 @@ local function UpdateDemonology()
     end
 end
 
-local function GroupCasterClasses()
+GroupCasterClasses = function()
     if InCombatLockdown() then return lastGroupCasterClasses end
     local classes = {}
     if not IsInGroup() then
@@ -2835,8 +2984,10 @@ local function DebugState()
     end
 end
 SlashCmdList.WARLOCKHUD = function(message)
-    if message == "rctest" and WarlockHudReadyCheck then
-        WarlockHudReadyCheck.StartTest()
+    local readyFixture = type(message) == "string"
+        and message:match("^readytest%s*(%S*)$")
+    if (message == "rctest" or readyFixture ~= nil) and WarlockHudReadyCheck then
+        WarlockHudReadyCheck.StartTest(readyFixture ~= "" and readyFixture or nil)
         return
     end
     if message == "petbuffs" then
@@ -2960,6 +3111,12 @@ WarlockHudAPI = {
     CooldownKeys = COOLDOWN_KEYS,
     GetWeaponCoatingStatus = ReadWeaponCoating,
     GetWeaponCoating = ReadWeaponCoating,
+    ObserveReadyCheckEffect = ObserveReadyCheckEffect,
+    ObserveReadyCheckGroupBuff = function(key)
+        return ObserveReadyCheckEffect(key)
+    end,
+    ReadyCheckGroupProvider = ReadyCheckGroupProvider,
+    KnowsDemonicSacrificeTalent = KnowsDemonicSacrificeTalent,
     WarlockCooldowns = WarlockHudPlayerEffects.WarlockCooldowns,
     PetCooldowns = WarlockHudPlayerEffects.PetCooldowns,
     PetSpellID = PetSpellID,

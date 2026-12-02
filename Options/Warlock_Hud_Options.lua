@@ -133,6 +133,7 @@ local function MarkChanged(needsRebuild)
         if api.Rebuild() then dirty = false end
     end
     if WarlockHudMultiTarget then WarlockHudMultiTarget.Refresh() end
+    if WarlockHudReadyCheck then WarlockHudReadyCheck.RefreshIfShown() end
     RefreshAll()
 end
 
@@ -982,6 +983,17 @@ WarlockHudOptionsMultiTarget.Build({
     Profile = Profile,
     refreshers = refreshers,
 })
+local readyCheckPanel = WarlockHudOptionsReadyCheck.Build({
+    Panel = Panel,
+    Text = Text,
+    Check = Check,
+    Button = Button,
+    Profile = Profile,
+    MarkChanged = MarkChanged,
+    DefaultProfile = DefaultProfile,
+    ResetPageButton = ResetPageButton,
+    refreshers = refreshers,
+})
 WarlockHudOptionsGeneral.Build({
     api = api,
     general = general,
@@ -1216,6 +1228,7 @@ registration:SetScript("OnEvent", function(_, event)
     Settings.RegisterCanvasLayoutSubcategory(category, multiDotPanel, "Multi-Target DoTs")
     Settings.RegisterCanvasLayoutSubcategory(category, consumeLayout, "Consumes")
     Settings.RegisterCanvasLayoutSubcategory(category, buffLayout, "Buffs")
+    Settings.RegisterCanvasLayoutSubcategory(category, readyCheckPanel, "Ready Check")
     Settings.RegisterCanvasLayoutSubcategory(category, procLayout, "Procs")
     Settings.RegisterCanvasLayoutSubcategory(category, petHealthAlert,
         "Pet Health Alert")
