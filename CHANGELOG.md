@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.0
+
+- Add a configurable Ready Check companion that summarizes required, missing,
+  expiring, unknown, and unavailable preparation checks without answering
+  Blizzard's ready check.
+- Check consumables, elixirs, weapon coating, Warlock buffs and resources,
+  pet health, stones, fishing rod equipment, and configurable group buffs.
+- Add the Ready Check settings page, local preview fixtures, and combat-state
+  warning.
+
+See `releases/v1.2.0.md` for release notes.
+
 ## v1.1.24
 
 - Add Improved Shadow Bolt tracking for its 12-second Shadow Vulnerability
