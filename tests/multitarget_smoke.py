@@ -85,7 +85,11 @@ end }
 UnitExists = function(unit)
     return unit == 'player' or plates[unit] ~= nil or mobTargets[unit] ~= nil
 end
-UnitCanAttack = function(player, unit) return player == 'player' and UnitExists(unit) end
+attackability = {}
+UnitCanAttack = function(player, unit)
+    if attackability[unit] ~= nil then return attackability[unit] end
+    return player == 'player' and UnitExists(unit)
+end
 UnitIsDeadOrGhost = function(unit) return dead[unit] == true end
 UnitName = function(unit) return plates[unit] end
 targetUnit = 'nameplate2'
@@ -448,6 +452,18 @@ assert(status.text == '2 engaged or dotted targets')
 mobTargets.nameplate4target = 'player'
 FireEvent('UNIT_TARGET', 'nameplate4')
 assert(idleDisplay.alpha == 1)
+-- Targeting the player is engagement evidence even when combat hides hostility.
+combat = true
+attackability.nameplate4 = 'SECRET'
+FireEvent('UNIT_FLAGS', 'nameplate4')
+assert(idleDisplay.alpha == 1)
+-- A readable friendly result must also clear an already visible combat row.
+attackability.nameplate4 = false
+FireEvent('UNIT_FLAGS', 'nameplate4')
+assert(idleDisplay.alpha == 0 and idleDisplay.mtdRow.name.text == '',
+    'friendly nameplate targeting the player remained visible')
+attackability.nameplate4 = nil
+combat = false
 mobTargets.nameplate4target = nil
 FireEvent('UNIT_TARGET', 'nameplate4')
 assert(idleDisplay.alpha == 0)

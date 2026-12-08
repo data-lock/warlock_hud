@@ -328,11 +328,13 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
                 return
             end
         end
-        if source ~= "nameplate" then
-            local attackOK, attackable = pcall(UnitCanAttack, "player", unit)
-            if not attackOK or not Plain(attackable) or not attackable then
-                ClearIdentity(row); return
-            end
+        local attackOK, attackable = pcall(UnitCanAttack, "player", unit)
+        if attackOK and Plain(attackable) then
+            if not attackable then ClearIdentity(row); return end
+        elseif source ~= "nameplate" then
+            -- Nameplates can still have engagement evidence when combat hides hostility.
+            ClearIdentity(row)
+            return
         end
         if (source == "party" or source == "raid") and UnitAffectingCombat then
             local combatOK, inCombat = pcall(UnitAffectingCombat, unit)

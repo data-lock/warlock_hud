@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.1
+
+- Fixed friendly party members appearing in the Multi-Target DoTs window when they target someone in the group or a group member targets them. Engaged enemies remain eligible when combat hides their attackability.
+
 ## v1.2.0
 
 - Add a configurable Ready Check companion that summarizes required, missing,
