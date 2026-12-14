@@ -64,6 +64,29 @@ assert(row.damageMarker.value < 223 and row.damageMarker.value > 0)
 assert(row.baneMarker.value <= 235,
     'an observed Shadow tick must not inflate description-based Agony')
 
+local settings = { multiDotDamageEnabled = false }
+WarlockHudAPI = { GetProfile = function() return settings end }
+driver.OnUpdate(nil, 0.2)
+assert(row.damageMarker.value == 0 and row.healthText.text == '691 100%')
+local writes = 0
+local setValue = row.damageMarker.SetValue
+row.damageMarker.SetValue = function(...)
+    writes = writes + 1
+    return setValue(...)
+end
+driver.OnUpdate(nil, 0.2)
+assert(writes == 0, 'disabled estimates repeatedly cleared the marker')
+settings.multiDotDamageEnabled = true
+driver.OnUpdate(nil, 0.2)
+assert(writes == 1 and row.damageMarker.value > 0)
+
+now = 400
+driver.OnUpdate(nil, 0.2)
+assert(row.damageMarker.value == 0)
+local clearedWrites = writes
+driver.OnUpdate(nil, 0.2)
+assert(writes == clearedWrites, 'idle row repeatedly cleared its markers')
+
 -- Each visible mob owns a separate warning and native cover. A cast on one
 -- nameplate must not change the other nameplates' warning state.
 local units = { 'nameplate1', 'nameplate2', 'nameplate3' }

@@ -19,6 +19,8 @@ for i = 1, ROWS do SOURCE_UNITS[#SOURCE_UNITS + 1] = "nameplate" .. i end
 SOURCE_UNITS[#SOURCE_UNITS + 1] = "target"
 for i = 1, 4 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "raid" .. i .. "target" end
+local tracked = {}
+for _, unit in ipairs(SOURCE_UNITS) do tracked[unit] = true end
 local LIVE_UNITS = #SOURCE_UNITS
 for i = 1, ROWS do SOURCE_UNITS[#SOURCE_UNITS + 1] = "ghost" .. i end
 local ICON_SIZE = 20
@@ -189,10 +191,16 @@ local UpdatePortrait = identity.UpdatePortrait
 local MarkerProbeResult = identity.MarkerProbeResult
 local ReadableGuid = identity.ReadableGuid
 local RaidMarkerFor = identity.RaidMarkerFor
-local UpdateIdentity = identity.UpdateIdentity
+local perf
+local function UpdateIdentity(row)
+    if perf then perf.identities = perf.identities + 1 end
+    identity.UpdateIdentity(row)
+end
 local NormalizeRows = identity.NormalizeRows
 damage = WarlockHudMultiTargetDamage.New(function() return rows end,
-    ReadableGuid)
+    ReadableGuid, function()
+        if perf then perf.damage = perf.damage + 1 end
+    end)
 
 local function UpdateGhostRows()
     local ghostRows, liveGuids, liveCount = {}, {}, 0
@@ -312,9 +320,23 @@ local function ApplyLayout(width, height)
 end
 
 local function ReflowRows()
+    if perf then perf.layouts = perf.layouts + 1 end
     local width, height = root:GetSize()
     CompactRows(width, height, not Safe())
 end
+
+-- Rows retain source order. Their final visibility after deduplication
+-- determines every compacted position, including the empty rows.
+local function UpdateRowLayout()
+    for _, row in ipairs(rows) do
+        if row.layoutPresent ~= (row.present == true) then
+            UpdateStatus()
+            ReflowRows()
+            return
+        end
+    end
+end
+
 
 local function RefreshSourceAuras(unit)
     for _, row in ipairs(rows) do
@@ -812,6 +834,11 @@ local probe = WarlockHudMultiTargetProbe.New(function() return rows end, ROWS,
     Plain, GroupThreat, TargetsGroup, TargetedByGroup)
 
 WarlockHudMultiTarget = {
+    Performance = function(enabled)
+        if enabled == true then perf = { full = 0, identities = 0, layouts = 0, damage = 0 } end
+        if enabled == false then perf = nil end
+        return perf
+    end,
     Refresh = GuardedRefresh,
     UpdateAppearance = ApplyAppearance,
     Toggle = function()
@@ -966,6 +993,7 @@ local function FlushQueuedRefresh()
     refreshQueued = false
     refreshElapsed = 0
     if refreshAllIdentities then
+        if perf then perf.full = perf.full + 1 end
         for _, row in ipairs(rows) do UpdateIdentity(row) end
     else
         for _, row in ipairs(rows) do
@@ -978,9 +1006,7 @@ local function FlushQueuedRefresh()
     end
     NormalizeRows()
     UpdateGhostRows()
-    UpdateStatus()
-    ReflowRows()
-    damage.Update()
+    UpdateRowLayout()
 end
 
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
@@ -1034,7 +1060,6 @@ events:SetScript("OnEvent", function(_, event, unit)
         UpdateGhostRows()
         UpdateStatus()
         ReflowRows()
-        damage.Update()
         ClearQueuedRefresh()
     elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
         if event == "PORTRAITS_UPDATED" then
@@ -1069,15 +1094,13 @@ events:SetScript("OnEvent", function(_, event, unit)
         or event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_AURA"
         or event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH"
         or event == "UNIT_FLAGS" or event == "UNIT_TARGET" then
-        if (event == "UNIT_AURA" or event == "UNIT_HEALTH"
-            or event == "UNIT_MAXHEALTH" or event == "UNIT_FLAGS"
-            or event == "UNIT_TARGET")
-            and (not Plain(unit) or type(unit) ~= "string"
-            or (event ~= "UNIT_TARGET" and not unit:match("^nameplate%d+$")
-                and not unit:match("^party%d+target$")
-                and not unit:match("^raid%d+target$")
-                and unit ~= "target"))
-            then return end
+        if event == "UNIT_AURA" or event == "UNIT_HEALTH"
+            or event == "UNIT_MAXHEALTH" or event == "UNIT_FLAGS" then
+            if Plain(unit) and type(unit) == "string" and tracked[unit] then
+                QueueRefresh(unit)
+            end
+            return
+        end
         if event == "PLAYER_TARGET_CHANGED" then
             for _, row in ipairs(rows) do
                 if row.unit == "target" then row.lastGuid = nil; break end
@@ -1085,6 +1108,11 @@ events:SetScript("OnEvent", function(_, event, unit)
             RefreshSourceAuras("target")
         elseif event == "UNIT_TARGET" and Plain(unit) and type(unit) == "string" then
             local changedTarget = unit .. "target"
+            if not tracked[changedTarget] then
+                if tracked[unit] then QueueRefresh(unit) end
+                return
+            end
+            -- A group member switching targets can change engagement on both mobs.
             for _, row in ipairs(rows) do
                 if row.unit == changedTarget then row.lastGuid = nil; break end
             end
@@ -1120,7 +1148,6 @@ events:SetScript("OnUpdate", function(_, delta)
     if ghostElapsed < 0.2 then return end
     ghostElapsed = 0
     if UpdateGhostRows() then
-        UpdateStatus()
-        ReflowRows()
+        UpdateRowLayout()
     end
 end)
