@@ -159,6 +159,14 @@ end
 
 local lastSeen = {}
 local damage
+local pvpInstance = false
+local syncPvpMode
+
+local function UsePvpMode()
+    if not pvpInstance then return false end
+    local p = api.GetProfile()
+    return p ~= nil and p.multiDotPvpMode == true
+end
 local identity = WarlockHudMultiTargetIdentity.New(function() return rows end,
     SPELLS, ROWS, Plain, function(guid, name, row)
         lastSeen[guid] = { name = name, seen = GetTime(),
@@ -172,7 +180,7 @@ local identity = WarlockHudMultiTargetIdentity.New(function() return rows end,
         if not ok or not Plain(guid) or type(guid) ~= "string" then return end
         lastSeen[guid] = nil
         if damage then damage.ForgetGuid(guid) end
-    end)
+    end, UsePvpMode)
 local ClearIdentity = identity.ClearIdentity
 local GroupThreat = identity.GroupThreat
 local TargetsGroup = identity.TargetsGroup
@@ -790,7 +798,10 @@ end
 local function GuardedRefresh()
     if failed then return false end
     local ok, result = pcall(Refresh)
-    if ok then return result end
+    if ok then
+        if syncPvpMode then syncPvpMode() end
+        return result
+    end
     failed = true
     if root and not InCombatLockdown() then root:Hide() end
     print("Warlock HUD: Multi-Target window could not initialize: " .. tostring(result))
@@ -932,6 +943,15 @@ local function QueueRefresh(unit)
     end
 end
 
+local previousPvpMode = false
+syncPvpMode = function()
+    local enabled = UsePvpMode()
+    if enabled == previousPvpMode then return end
+    previousPvpMode = enabled
+    lastSeen = {}
+    QueueRefresh()
+end
+
 local function ClearQueuedRefresh()
     refreshQueued = false
     refreshElapsed = 0
@@ -963,7 +983,8 @@ local function FlushQueuedRefresh()
     damage.Update()
 end
 
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED",
+for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+    "PLAYER_REGEN_ENABLED",
     "PLAYER_REGEN_DISABLED",
     "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED",
     "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
@@ -975,6 +996,18 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED",
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD"
+        or event == "ZONE_CHANGED_NEW_AREA" then
+        local _, instanceType
+        if IsInInstance then _, instanceType = IsInInstance() end
+        pvpInstance = Plain(instanceType) and (instanceType == "pvp" or instanceType == "arena")
+        syncPvpMode()
+    end
+    if UsePvpMode() and Plain(unit) and type(unit) == "string"
+        and (unit:match("^raid%d") or unit:match("^raidpet%d")
+            or unit:match("^party%d") or unit:match("^partypet%d")) then
+        return
+    end
     if event == "UNIT_THREAT_LIST_UPDATE"
         or event == "UNIT_THREAT_SITUATION_UPDATE"
         or event == "PLAYER_TARGET_CHANGED"

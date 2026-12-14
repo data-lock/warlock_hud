@@ -26,6 +26,15 @@ function WarlockHudOptionsMultiTarget.Build(context)
         end,
         "Show the window only during combat while it is enabled. Saved immediately.", false)
 
+    Check(multiDotPanel, 300, -139, "PvP performance mode",
+        function() return Profile().multiDotPvpMode == true end,
+        function(value)
+            if InCombatLockdown() then return end
+            Profile().multiDotPvpMode = value
+            if WarlockHudMultiTarget then WarlockHudMultiTarget.Refresh() end
+        end,
+        "In battlegrounds and arenas, skip group-target scanning. Some engaged enemies may not appear in the Multi-Target window.", false)
+
     Text(multiDotPanel, "Combat Information", 20, -184, "GameFontNormal")
     Text(multiDotPanel, "Damage is estimated. Threat shows LOW, MED, HIGH or unknown.",
         20, -207, "GameFontHighlightSmall")

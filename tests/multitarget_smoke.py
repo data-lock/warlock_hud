@@ -116,6 +116,8 @@ SetPortraitTexture = function(texture, unit)
     texture.portraitUnit = unit
     texture.texture = 'portrait:' .. unit
 end
+instanceType = 'none'
+IsInInstance = function() return instanceType ~= 'none', instanceType end
 raiding = false
 IsInRaid = function() return raiding end
 grouped = false
@@ -487,6 +489,64 @@ grouped = true
 FireEvent('UNIT_TARGET', 'party1')
 assert(partyDisplay.alpha == 1)
 assert(partyDisplay.mtdRow.name.text == 'Group-only Mob')
+-- Simulate a full raid in a battleground. Mode is opt-in and scoped to PvP.
+raiding = true
+plates.raid40target = 'Raid-only Mob'
+guids.raid40target = 'Creature-raid-only'
+local raidDisplay = Display(61)
+instanceType = 'pvp'
+FireEvent('GROUP_ROSTER_UPDATE')
+FireEvent('PLAYER_ENTERING_WORLD')
+assert(raidDisplay.alpha == 1)
+profile.multiDotPvpMode = true
+assert(WarlockHudMultiTarget.Refresh() == true)
+FireEvent('PLAYER_ENTERING_WORLD')
+assert(raidDisplay.alpha == 0)
+assert(display.alpha == 1 and dottedDisplay.alpha == 1)
+local savedUnitIsUnit, savedUnitExists = UnitIsUnit, UnitExists
+local groupCalls = 0
+local function CountGroupCall(unit)
+    if unit:match('^party') or unit:match('^raid') then groupCalls = groupCalls + 1 end
+end
+UnitIsUnit = function(unit, other)
+    CountGroupCall(unit)
+    CountGroupCall(other)
+    return savedUnitIsUnit(unit, other)
+end
+UnitExists = function(unit)
+    CountGroupCall(unit)
+    return savedUnitExists(unit)
+end
+local auraChecksBeforePvp = auraChecks
+FireEvent('UNIT_TARGET', 'raid40')
+assert(auraChecks == auraChecksBeforePvp)
+FireEvent('PLAYER_TARGET_CHANGED')
+assert(groupCalls == 0)
+UnitIsUnit, UnitExists = savedUnitIsUnit, savedUnitExists
+
+combat = true
+mobTargets.nameplate4target = 'player'
+attackability.nameplate4 = 'SECRET'
+FireEvent('UNIT_FLAGS', 'nameplate4')
+assert(idleDisplay.alpha == 1)
+attackability.nameplate4 = false
+FireEvent('UNIT_FLAGS', 'nameplate4')
+assert(idleDisplay.alpha == 0)
+combat = false
+mobTargets.nameplate4target = nil
+attackability.nameplate4 = nil
+
+instanceType = 'arena'
+FireEvent('PLAYER_ENTERING_WORLD')
+assert(raidDisplay.alpha == 0)
+instanceType = 'raid'
+FireEvent('PLAYER_ENTERING_WORLD')
+assert(raidDisplay.alpha == 1)
+plates.raid40target, guids.raid40target = nil, nil
+raiding = false
+profile.multiDotPvpMode = false
+instanceType = 'none'
+FireEvent('PLAYER_ENTERING_WORLD')
 plates.party1target = nil
 guids.party1target = nil
 grouped = false

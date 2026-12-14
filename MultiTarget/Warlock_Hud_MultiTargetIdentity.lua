@@ -18,7 +18,10 @@ function WarlockHudMultiTargetIdentity.FormatNumber(value)
 end
 
 function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
-    rememberSeen, hasTrackedDamage, forgetDead)
+    rememberSeen, hasTrackedDamage, forgetDead, usePvpMode)
+    local function GroupFallbacksEnabled()
+        return not usePvpMode or not usePvpMode()
+    end
     local SPELLS, ROWS, Plain = spells, rowLimit, plain
     local healthColorCurve
     if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor
@@ -136,12 +139,12 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         if not UnitThreatSituation then return nil end
         local unknown = false
         local members = { "player", "pet" }
-        if IsInRaid and IsInRaid() then
+        if GroupFallbacksEnabled() and IsInRaid and IsInRaid() then
             for i = 1, 40 do
                 members[#members + 1] = "raid" .. i
                 members[#members + 1] = "raidpet" .. i
             end
-        elseif IsInGroup and IsInGroup() then
+        elseif GroupFallbacksEnabled() and IsInGroup and IsInGroup() then
             for i = 1, 4 do
                 members[#members + 1] = "party" .. i
                 members[#members + 1] = "partypet" .. i
@@ -169,12 +172,12 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         local targetOK, exists = pcall(UnitExists, target)
         if not targetOK or not Plain(exists) or not exists then return false end
         local members = { "player", "pet" }
-        if IsInRaid and IsInRaid() then
+        if GroupFallbacksEnabled() and IsInRaid and IsInRaid() then
             for i = 1, 40 do
                 members[#members + 1] = "raid" .. i
                 members[#members + 1] = "raidpet" .. i
             end
-        elseif IsInGroup and IsInGroup() then
+        elseif GroupFallbacksEnabled() and IsInGroup and IsInGroup() then
             for i = 1, 4 do
                 members[#members + 1] = "party" .. i
                 members[#members + 1] = "partypet" .. i
@@ -190,9 +193,9 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
     local function TargetedByGroup(unit)
         if not UnitIsUnit then return false end
         local candidates = { "pettarget" }
-        if IsInRaid and IsInRaid() then
+        if GroupFallbacksEnabled() and IsInRaid and IsInRaid() then
             for i = 1, 40 do candidates[#candidates + 1] = "raid" .. i .. "target" end
-        elseif IsInGroup and IsInGroup() then
+        elseif GroupFallbacksEnabled() and IsInGroup and IsInGroup() then
             for i = 1, 4 do candidates[#candidates + 1] = "party" .. i .. "target" end
         end
         local unitGuid
@@ -290,9 +293,9 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         index = ReadGuidRaidMarker(unit)
         if index then return index, unit .. " GUID" end
         local alternatives = { "target", "focus", "pettarget" }
-        if IsInRaid and IsInRaid() then
+        if GroupFallbacksEnabled() and IsInRaid and IsInRaid() then
             for i = 1, 40 do alternatives[#alternatives + 1] = "raid" .. i .. "target" end
-        elseif IsInGroup and IsInGroup() then
+        elseif GroupFallbacksEnabled() and IsInGroup and IsInGroup() then
             for i = 1, 4 do alternatives[#alternatives + 1] = "party" .. i .. "target" end
         end
         for _, other in ipairs(alternatives) do
@@ -310,6 +313,10 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         if row.source == "ghost" then return end
         local unit = row.unit
         local source = row.source
+        if (source == "party" or source == "raid") and not GroupFallbacksEnabled() then
+            if row.eligible or row.present then ClearIdentity(row) end
+            return
+        end
         if source == "party" and (not IsInGroup or not IsInGroup()
             or (IsInRaid and IsInRaid())) then ClearIdentity(row); return end
         if source == "raid" and (not IsInRaid or not IsInRaid()) then

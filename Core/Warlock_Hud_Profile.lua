@@ -99,6 +99,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.buffsEnabled = p.buffsEnabled ~= false
         -- New profiles show MTD; an explicit saved off choice stays off.
         p.multiDotEnabled = p.multiDotEnabled ~= false
+        p.multiDotPvpMode = p.multiDotPvpMode == true
         p.multiDotThreatIndicator = p.multiDotThreatIndicator ~= false
         p.multiDotDamageEnabled = p.multiDotDamageEnabled ~= false
         p.multiDotShowIcons = p.multiDotShowIcons ~= false

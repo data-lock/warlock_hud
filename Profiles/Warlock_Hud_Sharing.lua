@@ -5,7 +5,7 @@ local sharing = {}
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local sections = {
     bars = { mainSize="number", cooldownSize="number", dotTimerMilliseconds="boolean",
-        multiDotEnabled="boolean", multiDotThreatIndicator="boolean",
+        multiDotEnabled="boolean", multiDotPvpMode="boolean", multiDotThreatIndicator="boolean",
         multiDotDamageEnabled="boolean",
         multiDotHideOutOfCombat="boolean",
         multiDotAlpha="number", multiDotBackgroundAlpha="number",

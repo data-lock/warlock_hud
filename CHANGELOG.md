@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.2
+
+- Added an opt-in PvP performance mode that skips party- and raid-wide target scans for Multi-Target DoTs in battlegrounds and arenas. The main HUD and PvE behavior are unchanged.
+
+See `releases/v1.2.2.md` for release notes.
+
 ## v1.2.1
 
 - Fixed friendly party members appearing in the Multi-Target DoTs window when they target someone in the group or a group member targets them. Engaged enemies remain eligible when combat hides their attackability.
