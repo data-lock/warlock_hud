@@ -2,7 +2,7 @@
 -- Never reads aura data or performs arithmetic on protected health values.
 WarlockHudMultiTargetDamage = {}
 
-function WarlockHudMultiTargetDamage.New(getRows, readableGuid)
+function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
     local casts = {} -- readable GUID -> spell key -> cast
     local curses = {} -- readable GUID -> our recent Elements cast
     local debugEnabled = false
@@ -101,6 +101,7 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid)
     RefreshDescriptions()
 
     local function Clear(row)
+        row.damageMarkersActive = false
         if row.damageEdge then pcall(row.damageEdge.SetAlpha, row.damageEdge, 0) end
         if row.portraitWarning then
             pcall(row.portraitWarning.SetAlpha, row.portraitWarning, 0)
@@ -208,13 +209,17 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid)
                 or "none")
     end
 
-    local function Update()
-        local profile = WarlockHudAPI and WarlockHudAPI.GetProfile()
-        if profile and profile.multiDotDamageEnabled == false then
-            for _, row in ipairs(getRows()) do Clear(row) end
-            return
+    local function UpdateLabel(row, total)
+        if not row.present or row.source == "ghost" or not row.healthText
+            or not UnitHealth or not UnitHealthPercent or not CurveConstants then return end
+        local ok, health = pcall(UnitHealth, row.unit, true)
+        local percentOK, percent = pcall(UnitHealthPercent, row.unit, true, CurveConstants.ScaleTo100)
+        if ok and percentOK then
+            WarlockHudMultiTargetIdentity.SetHealthText(row, health, percent, total)
         end
-        local now = GetTime()
+    end
+
+    local function PruneExpired(now)
         for guid, curse in pairs(curses) do
             if now >= curse.ends then curses[guid] = nil end
         end
@@ -226,44 +231,50 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid)
             end
             if not next(spells) then casts[guid] = nil end
         end
+    end
+
+    local emptyEstimates = {}
+    local nextCleanup = 0
+    local disabled = false
+    local function Update()
+        local profile = WarlockHudAPI and WarlockHudAPI.GetProfile()
+        if profile and profile.multiDotDamageEnabled == false then
+            if not disabled then
+                for _, row in ipairs(getRows()) do
+                    if row.damageTotal then UpdateLabel(row, 0) end
+                    row.damageTotal = nil
+                    Clear(row)
+                end
+                disabled = true
+            end
+            local now = GetTime()
+            if now >= nextCleanup then
+                PruneExpired(now)
+                nextCleanup = now + 5
+            end
+            return
+        end
+        disabled = false
+        if countUpdate then countUpdate() end
+        local now = GetTime()
+        PruneExpired(now)
         for _, row in ipairs(getRows()) do
             local guid = row.present and readableGuid(row.unit)
             local spells = guid and casts[guid]
             local curse = guid and curses[guid]
-            local estimates = Estimates(spells, curse, now)
+            local estimates = spells and Estimates(spells, curse, now) or emptyEstimates
             local corruption = estimates["Corruption"] or 0
             local bane = estimates["Bane of Agony"] or 0
             local siphon = estimates["Siphon Life"] or 0
             local immolate = estimates["Immolate"] or 0
             local total = corruption + bane + siphon + immolate
-            if row.present and row.source ~= "ghost" and row.healthText
-                and UnitHealth and UnitHealthPercent
-                and CurveConstants and CurveConstants.ScaleTo100 then
-                local healthOK, health = pcall(UnitHealth, row.unit, true)
-                local percentOK, percent = pcall(UnitHealthPercent, row.unit,
-                    true, CurveConstants.ScaleTo100)
-                if healthOK and percentOK then
-                    local healthLabel = WarlockHudMultiTargetIdentity.FormatNumber(health)
-                    if healthLabel and total > 0 then
-                        pcall(row.healthText.SetFormattedText, row.healthText,
-                            "%s %.0f%% (DoT %s)", healthLabel, percent,
-                            WarlockHudMultiTargetIdentity.FormatNumber(total))
-                    elseif healthLabel then
-                        pcall(row.healthText.SetFormattedText, row.healthText,
-                            "%s %.0f%%", healthLabel, percent)
-                    elseif total > 0 then
-                        pcall(row.healthText.SetFormattedText, row.healthText,
-                            "%.0f %.0f%% (DoT %s)", health, percent,
-                            WarlockHudMultiTargetIdentity.FormatNumber(total))
-                    else
-                        pcall(row.healthText.SetFormattedText, row.healthText,
-                            "%.0f %.0f%%", health, percent)
-                    end
-                end
-            end
+            if total > 0 or row.damageTotal then UpdateLabel(row, total) end
+            row.damageGuid = guid
+            row.damageTotal = total > 0 and total or nil
             if total > 0
                 and row.damageMarker and row.baneMarker
                 and row.siphonMarker and row.immolateMarker then
+                row.damageMarkersActive = true
                 local ok, maximum = pcall(UnitHealthMax, row.unit)
                 if ok and ((issecretvalue and issecretvalue(maximum))
                     or type(maximum) == "number") then
@@ -322,7 +333,7 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid)
                 else
                     Clear(row)
                 end
-            else
+            elseif row.damageMarkersActive then
                 Clear(row)
             end
         end

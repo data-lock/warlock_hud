@@ -36,6 +36,7 @@ function WarlockHudMultiTargetLayout.New(getRows, dotSlots, iconSize, rowHeight,
         end
         local activePosition, emptyPosition = 0, present
         for _, row in ipairs(getRows()) do
+            row.layoutPresent = row.present == true
             local position
             if row.present then
                 activePosition = activePosition + 1

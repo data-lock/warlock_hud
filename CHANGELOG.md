@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.3
+
+- Reduced Multi-Target DoTs CPU usage in PvE and PvP. Routine health and aura changes update fewer rows, stable rows skip layout work, and damage estimates use a single timer.
+
+See `releases/v1.2.3.md` for release notes.
+
 ## v1.2.2
 
 - Added an opt-in PvP performance mode that skips party- and raid-wide target scans for Multi-Target DoTs in battlegrounds and arenas. The main HUD and PvE behavior are unchanged.

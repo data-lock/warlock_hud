@@ -17,6 +17,21 @@ function WarlockHudMultiTargetIdentity.FormatNumber(value)
     return string.format("%.0f", value)
 end
 
+function WarlockHudMultiTargetIdentity.SetHealthText(row, health, percent, total)
+    local label = WarlockHudMultiTargetIdentity.FormatNumber(health)
+    local pattern = label and "%s %.0f%%" or "%.0f %.0f%%"
+    local ok
+    if total and total > 0 then
+        ok = pcall(row.healthText.SetFormattedText, row.healthText,
+            pattern .. " (DoT %s)", label or health, percent,
+            WarlockHudMultiTargetIdentity.FormatNumber(total))
+    else
+        ok = pcall(row.healthText.SetFormattedText, row.healthText,
+            pattern, label or health, percent)
+    end
+    if not ok then row.healthText:SetText("") end
+end
+
 function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
     rememberSeen, hasTrackedDamage, forgetDead, usePvpMode)
     local function GroupFallbacksEnabled()
@@ -40,6 +55,7 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         row.present = false
         row.eligible = false
         row.relevant = false
+        row.damageTotal = nil
         row.lastGuid = nil
         row.snapshotHealth = nil
         row.snapshotMaximum = nil
@@ -123,16 +139,7 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
             row.healthBar:SetStatusBarColor(1 - 0.8 * fraction,
                 0.12 + 0.6 * fraction, 0.12 + 0.18 * fraction, 0.9)
         end
-        local healthLabel = WarlockHudMultiTargetIdentity.FormatNumber(health)
-        local formatted
-        if healthLabel then
-            formatted = pcall(row.healthText.SetFormattedText,
-                row.healthText, "%s %.0f%%", healthLabel, percent)
-        else
-            formatted = pcall(row.healthText.SetFormattedText,
-                row.healthText, "%.0f %.0f%%", health, percent)
-        end
-        if not formatted then row.healthText:SetText("") end
+        WarlockHudMultiTargetIdentity.SetHealthText(row, health, percent, row.damageTotal)
     end
 
     local function GroupThreat(unit)
@@ -353,6 +360,7 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         local threat, dot = GroupThreat(unit), OwnDot(unit)
         local targetingGroup = TargetsGroup(unit) or TargetedByGroup(unit)
         local guid = ReadableGuid(unit)
+        if guid ~= row.damageGuid then row.damageTotal = nil end
         local tracked = guid ~= "unavailable" and hasTrackedDamage
             and hasTrackedDamage(guid)
         -- A row confirmed before combat stays visible while DoT evidence is
