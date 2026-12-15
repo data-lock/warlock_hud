@@ -19,6 +19,7 @@ local RAIN_OF_FIRE_TICK_POSITIONS = { 0.25, 0.5, 0.75, 1 }
 local frame = CreateFrame("Frame")
 local overlays = {}
 local eventTickPositions
+local channelActive = false
 local elapsed = 0
 local channelState = "unknown"
 
@@ -81,21 +82,26 @@ local function EnsureOverlays()
 end
 
 local function Update()
-    EnsureOverlays()
     local profile = WarlockHudAPI.GetProfile()
     local enabled = profile and profile.enabled
         and profile.enabled.channelTicks ~= false
-    local fromAPI, reason = CurrentChannel()
-    channelState = reason
+    local fromAPI
+    if enabled and WarlockHudAPI.IsAddonEnabled() then
+        fromAPI, channelState = CurrentChannel()
+    else
+        channelState = "disabled"
+        for _, entry in pairs(overlays) do entry.frame:Hide() end
+        return
+    end
     local tickPositions = fromAPI or (fromAPI == nil and eventTickPositions)
     for bar, entry in pairs(overlays) do
-        local shown = WarlockHudAPI.IsAddonEnabled() and enabled
-            and tickPositions and bar:IsShown()
+        local shown = tickPositions and bar:IsShown()
         local width = shown and bar:GetWidth()
         if not Public(width) or type(width) ~= "number" or width < 20 then
             shown = false
         end
-        if shown then
+        if shown and (entry.width ~= width or entry.positions ~= tickPositions) then
+            entry.width, entry.positions = width, tickPositions
             for index, marker in ipairs(entry.markers) do
                 marker:ClearAllPoints()
                 if tickPositions[index] == 1 then
@@ -105,11 +111,10 @@ local function Update()
                         width * tickPositions[index], 0)
                 end
             end
-            entry.frame:Show()
-        else
-            entry.frame:Hide()
         end
+        entry.frame:SetShown(shown == true)
     end
+    return fromAPI
 end
 
 function WarlockHudChannelTickTraceState()
@@ -144,6 +149,13 @@ function WarlockHudChannelTickTraceState()
         .. " " .. table.concat(pieces, " "), true)
 end
 
+local function WhileChanneling(_, delta)
+    elapsed = elapsed + delta
+    if elapsed < 0.1 then return end
+    elapsed = 0
+    Update()
+end
+
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -151,12 +163,27 @@ frame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 frame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE", "player")
 frame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
 frame:SetScript("OnEvent", function(_, event, unit, _, spellID)
-    if event == "UNIT_SPELLCAST_CHANNEL_START" and unit == "player" then
-        eventTickPositions = TickPositions(nil, spellID)
-    elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" and unit == "player" then
+    if event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+        channelActive = false
         eventTickPositions = nil
+        frame:SetScript("OnUpdate", nil)
+        for _, entry in pairs(overlays) do entry.frame:Hide() end
+        channelState = "idle"
+    else
+        if event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
+            channelActive = true
+            if event == "UNIT_SPELLCAST_CHANNEL_START" then
+                eventTickPositions = TickPositions(nil, spellID)
+            end
+        elseif event == "PLAYER_ENTERING_WORLD" then
+            channelActive = false
+            eventTickPositions = nil
+        end
+        EnsureOverlays()
+        local current = Update()
+        channelActive = channelActive or current ~= nil
+        frame:SetScript("OnUpdate", channelActive and WhileChanneling or nil)
     end
-    Update()
     if event == "UNIT_SPELLCAST_CHANNEL_START" and unit == "player" then
         if WarlockHudTraceChannel then
             WarlockHudTraceChannel("START", "spellID="
@@ -164,17 +191,10 @@ frame:SetScript("OnEvent", function(_, event, unit, _, spellID)
         end
         if C_Timer and C_Timer.After then
             C_Timer.After(0.2, function()
-                Update()
-                WarlockHudChannelTickTraceState()
+                if channelActive then WarlockHudChannelTickTraceState() end
             end)
         end
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" and unit == "player" then
         if WarlockHudTraceChannel then WarlockHudTraceChannel("STOP") end
     end
-end)
-frame:SetScript("OnUpdate", function(_, delta)
-    elapsed = elapsed + delta
-    if elapsed < 0.1 then return end
-    elapsed = 0
-    Update()
 end)

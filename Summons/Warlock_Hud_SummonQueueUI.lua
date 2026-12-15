@@ -67,6 +67,30 @@ local function WaitText(entry)
     return string.format("%02d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
+local lastQueueCount, lastPendingCount
+local function UpdateRowStatus()
+    local queueCount, pendingCasts = 0, 0
+    for _, row in ipairs(rows) do
+        -- Protected rows keep their displayed identity until the next safe refresh.
+        local entry = row.entry
+        if entry then
+            queueCount = queueCount + 1
+            if entry.summonPending then pendingCasts = pendingCasts + 1 end
+            row.waiting:SetText(WaitText(entry))
+            row.pending:SetText(entry.summonPending and "Pending" or "")
+        end
+    end
+    if queueCount == lastQueueCount and pendingCasts == lastPendingCount then return end
+    lastQueueCount, lastPendingCount = queueCount, pendingCasts
+    local statusText = queueCount == 0 and "No summons in queue"
+        or queueCount .. (queueCount == 1 and " summon in queue" or " summons in queue")
+    if pendingCasts > 0 then
+        statusText = statusText .. "; " .. pendingCasts
+            .. (pendingCasts == 1 and " summon pending" or " summons pending")
+    end
+    queueStatus:SetText(statusText)
+end
+
 local function MakeDemoEntries()
     local names = {
         "Bristle North", "Aelwyn Moonfall", "Thorn Blackwater",
@@ -367,13 +391,7 @@ local function MakeWindow()
         elapsed = elapsed + delta
         if elapsed < 1 then return end
         elapsed = 0
-        local entries = demoEntries or WarlockHudGetSummonQueue()
-        for index, entry in ipairs(entries) do
-            if rows[index] then
-                rows[index].waiting:SetText(WaitText(entry))
-                rows[index].pending:SetText(entry.summonPending and "Pending" or "")
-            end
-        end
+        UpdateRowStatus()
     end)
 end
 
@@ -404,17 +422,6 @@ function WarlockHudSummonQueueChanged()
     MakeWindow()
     SyncContentWidth(window)
     window.title:SetText(demoEntries and "Summon Demo" or "Summon Requests")
-    local queueCount, pendingCasts = #entries, 0
-    for _, entry in ipairs(entries) do
-        if entry.summonPending then pendingCasts = pendingCasts + 1 end
-    end
-    local statusText = queueCount == 0 and "No summons in queue"
-        or queueCount .. (queueCount == 1 and " summon in queue" or " summons in queue")
-    if pendingCasts > 0 then
-        statusText = statusText .. "; " .. pendingCasts
-            .. (pendingCasts == 1 and " summon pending" or " summons pending")
-    end
-    queueStatus:SetText(statusText)
     local visible = math.min(#entries, MAX_VISIBLE)
     if not settings or not settings.height then
         window:SetHeight(96 + math.max(1, visible) * ROW_HEIGHT)
@@ -423,6 +430,7 @@ function WarlockHudSummonQueueChanged()
     for index, entry in ipairs(entries) do
         local row = rows[index] or CreateRow(index)
         row.frame:SetWidth(content:GetWidth())
+        row.entry = entry
         row.guid = entry.guid
         row.unit = entry.unit
         row.demo = demoEntries ~= nil
@@ -436,8 +444,6 @@ function WarlockHudSummonQueueChanged()
         else
             row.name:SetTextColor(1, 1, 1)
         end
-        row.waiting:SetText(WaitText(entry))
-        row.pending:SetText(entry.summonPending and "Pending" or "")
         local spellName = C_Spell and C_Spell.GetSpellName
             and C_Spell.GetSpellName(698) or "Ritual of Summoning"
         if issecretvalue and issecretvalue(spellName) then spellName = nil end
@@ -462,7 +468,11 @@ function WarlockHudSummonQueueChanged()
         row.summon:SetEnabled(row.demo or sameMember and true or false)
         row.frame:Show()
     end
-    for index = #entries + 1, #rows do rows[index].frame:Hide() end
+    for index = #entries + 1, #rows do
+        rows[index].entry = nil
+        rows[index].frame:Hide()
+    end
+    UpdateRowStatus()
     scroll:UpdateScrollChildRect()
     if scrollBar then
         scrollBar:SetShown(scroll:GetVerticalScrollRange() > 0)
