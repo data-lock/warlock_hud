@@ -135,6 +135,8 @@ local function RefreshRoster()
             changed = true
             Trace("QUEUE_REMOVE", entry.fullName .. " reason=LEFT_GROUP")
         elseif member then
+            if entry.unit ~= member.unit or entry.fullName ~= member.fullName
+                or entry.class ~= member.class then changed = true end
             entry.unit = member.unit
             entry.name = member.name
             entry.fullName = member.fullName

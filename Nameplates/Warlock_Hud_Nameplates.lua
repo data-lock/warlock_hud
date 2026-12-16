@@ -16,23 +16,25 @@ local function Settings()
     return profile.enabled
 end
 
-local function UpdateMarker(bar, marker)
-    if IsForbidden(bar) then return end
-    local widthOK, width = pcall(function() return bar:GetWidth() end)
-    local heightOK, height = pcall(function() return bar:GetHeight() end)
-    if not widthOK or not heightOK then return end
-    if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then
-        return
-    end
-    if type(width) ~= "number" or type(height) ~= "number" then return end
-    if width <= 0 or height <= 0 then return end
-    if marker.lastWidth == width and marker.lastHeight == height then return end
-    marker.lastWidth, marker.lastHeight = width, height
+local function PositionMarker(bar, marker, width, height)
     for _, texture in ipairs({ marker.outline, marker.line }) do
         texture:SetHeight(math.max(6, height + (marker.heightPadding or 6)))
         texture:ClearAllPoints()
         texture:SetPoint("CENTER", bar, "LEFT", width * marker.position, 0)
     end
+end
+
+local function UpdateGeometry(bar, entry)
+    if not entry.active or IsForbidden(bar) then return end
+    local widthOK, width = pcall(bar.GetWidth, bar)
+    local heightOK, height = pcall(bar.GetHeight, bar)
+    if not widthOK or not heightOK then return end
+    if issecretvalue and (issecretvalue(width) or issecretvalue(height)) then return end
+    if type(width) ~= "number" or type(height) ~= "number" or width <= 0 or height <= 0 then return end
+    if width == entry.width and height == entry.height then return end
+    entry.width, entry.height = width, height
+    PositionMarker(bar, entry.twenty, width, height)
+    PositionMarker(bar, entry.thirtyFive, width, height)
 end
 
 local function CreateMarker(bar, compact, position)
@@ -48,23 +50,6 @@ local function CreateMarker(bar, compact, position)
     marker.heightPadding = compact and -2 or 6
     outline:Hide()
     line:Hide()
-    function marker:Show()
-        self.outline:Show()
-        self.line:Show()
-    end
-    function marker:Hide()
-        self.outline:Hide()
-        self.line:Hide()
-    end
-    local updater = CreateFrame("Frame", nil, bar)
-    updater:SetScript("OnUpdate", function(self, elapsed)
-        self.elapsed = (self.elapsed or 0) + elapsed
-        if self.elapsed >= 0.2 then
-            self.elapsed = 0
-            UpdateMarker(bar, marker)
-        end
-    end)
-    UpdateMarker(bar, marker)
     return marker
 end
 
@@ -77,6 +62,10 @@ local function GetMarkers(bar, compact)
         thirtyFive = CreateMarker(bar, compact, 0.35),
     }
     if not entry.twenty or not entry.thirtyFive then return nil end
+    local observer = CreateFrame("Frame", nil, bar)
+    observer:SetAllPoints(bar)
+    observer:SetScript("OnSizeChanged", function() UpdateGeometry(bar, entry) end)
+    observer:SetScript("OnShow", function() UpdateGeometry(bar, entry) end)
     markers[bar] = entry
     return entry
 end
@@ -85,6 +74,7 @@ local function SetMarkers(entry, settings)
     if not entry then return end
     local show20 = settings and settings.executeMarker ~= false or false
     local show35 = settings and settings.executeMarker35 ~= false or false
+    entry.active = show20 or show35
     entry.twenty.outline:SetShown(show20)
     entry.twenty.line:SetShown(show20)
     entry.thirtyFive.outline:SetShown(show35)
@@ -119,8 +109,7 @@ local function UpdatePlate(unit)
     local created, result = pcall(GetMarkers, bar)
     if created and result then
         SetMarkers(result, settings)
-        UpdateMarker(bar, result.twenty)
-        UpdateMarker(bar, result.thirtyFive)
+        UpdateGeometry(bar, result)
     end
 end
 
@@ -141,8 +130,7 @@ local function UpdateTargetFrame(create)
     end
     if marker then
         SetMarkers(marker, settings)
-        UpdateMarker(bar, marker.twenty)
-        UpdateMarker(bar, marker.thirtyFive)
+        UpdateGeometry(bar, marker)
     end
 end
 
