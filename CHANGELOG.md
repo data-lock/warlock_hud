@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.4
+
+- The summon queue keeps click targets aligned with the displayed names when the group roster changes. Pending counts update as summon status changes, and queued row changes are applied after combat.
+- Nameplate markers skip idle polling. Channel tick markers update during channels and reuse their layout.
+
+See `releases/v1.2.4.md` for release notes.
+
 ## v1.2.3
 
 - Reduced Multi-Target DoTs CPU usage in PvE and PvP. Routine health and aura changes update fewer rows, stable rows skip layout work, and damage estimates use a single timer.
