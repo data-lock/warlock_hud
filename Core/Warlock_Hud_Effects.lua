@@ -15,6 +15,7 @@ WarlockHudEffects = {
         { name = "Drain Soul", slot = 4, ids = { 1120, 8288, 8289, 11675 } },
         { name = "Drain Life", slot = 4, ids = { 689, 699, 709, 7651, 11699, 11700 } },
         { name = "Drain Mana", slot = 4, ids = { 5138, 6226, 11703, 11704 } },
+        { name = "Wrack", slot = 4, ids = { 1316697 } },
         { name = "Siphon Life", slot = 6, ids = { 18265, 18879, 18880, 18881 } },
         -- Brand is a target effect, not periodic damage. The aura ID differs
         -- from the talent spell and the pet's consumption effect.

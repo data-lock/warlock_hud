@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.5
+
+- Added Wrack to Tracked Auras under Drains. It is enabled by default and shares the Target DoTs icon slot with Drain Life.
+
 ## v1.2.4
 
 - The summon queue keeps click targets aligned with the displayed names when the group roster changes. Pending counts update as summon status changes, and queued row changes are applied after combat.
