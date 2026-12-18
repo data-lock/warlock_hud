@@ -25,7 +25,7 @@ function WarlockHudOptionsSummons.Build(context)
     Text(summons, "Default: 123, sum, summ", 175, -116,
         "GameFontHighlightSmall")
     local summonKeywordHint = Text(summons,
-        "Separate with commas. Up to 8 words, 1-16 letters or digits each. Exact message match.",
+        "Separate with commas. Up to 8 words, 1-16 letters or digits each.",
         20, -140, "GameFontHighlightSmall")
     summonKeywordHint:SetWidth(650)
     summonKeywordHint:SetJustifyH("LEFT")
@@ -83,8 +83,10 @@ function WarlockHudOptionsSummons.Build(context)
     summons:HookScript("OnShow", function()
         RefreshSummonKeywordInput()
     end)
-    Text(summons, "Open the queue with /whub summonqueue. Announce lists these words.",
-        20, -163, "GameFontHighlightSmall")
+    Check(summons, 20, -158, "Search the whole message for keywords",
+        function() return Profile().summonSearchMessage == true end,
+        function(value) Profile().summonSearchMessage = value end,
+        "Matches a keyword as a whole word anywhere in chat, such as 123 in '123 plz'. When off, the entire message must match.", false)
     Button(summons, "Open Summon Queue", 20, -199, 180, function()
         if WarlockHudOpenSummonQueue then WarlockHudOpenSummonQueue() end
     end)
@@ -153,6 +155,7 @@ function WarlockHudOptionsSummons.Build(context)
     end
     ResetPageButton(summons, "Summons", function()
         Profile().summonKeywords = api.DefaultSummonKeywords
+        Profile().summonSearchMessage = false
         Profile().summonQueueEnabled = true
         Profile().summonAutoRemoveNearby = true
         Profile().summonSources = {}

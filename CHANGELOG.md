@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.6
+
+- Added **Search the whole message for keywords** under **Warlock HUD → Summons**. Enable it to queue requests like `123 plz`. Keywords match whole words regardless of capitalization. Exact-message matching remains the default.
+
 ## v1.2.5
 
 - Added Wrack to Tracked Auras under Drains. It is enabled by default and shares the Target DoTs icon slot with Drain Life.

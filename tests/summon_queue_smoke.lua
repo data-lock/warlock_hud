@@ -53,9 +53,16 @@ local function labelWith(text)
 end
 dofile("Summons/Warlock_Hud_SummonQueue.lua")
 dofile("Summons/Warlock_Hud_SummonQueueUI.lua")
-fire("CHAT_MSG_PARTY", "123", "Alice")
+fire("CHAT_MSG_PARTY", "123 plz", "Alice")
+assert(#WarlockHudGetSummonQueue() == 0)
+profile.summonSearchMessage = true
+profile.summonKeywords = "sum, 123"
+fire("CHAT_MSG_PARTY", "summer 1234", "Alice")
+assert(#WarlockHudGetSummonQueue() == 0)
+fire("CHAT_MSG_PARTY", "could I get a SUM?", "Alice")
+assert(#WarlockHudGetSummonQueue() == 1)
 now = 20
-fire("CHAT_MSG_PARTY", "123", "Bob")
+fire("CHAT_MSG_PARTY", "123 plz", "Bob")
 local aliceTime = labelWith("00:10")
 local header = labelWith("2 summons in queue")
 units.party1, units.party2 = "Bob", "Alice"
