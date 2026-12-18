@@ -32,7 +32,7 @@ local sections = {
         buffLeftAligned="boolean", procX="number", procY="number",
         shardX="number", shardY="number", assignmentWindowX="number", assignmentWindowY="number" },
     notifications = { notificationChannel="string", notificationFlags="boolmap" },
-    summons = { summonKeywords="string", summonQueueEnabled="boolean",
+    summons = { summonSearchMessage="boolean", summonKeywords="string", summonQueueEnabled="boolean",
         summonAutoRemoveNearby="boolean", summonSources="boolmap" },
     stones = { stones="boolmap" },
     shards = { shardVisible="boolean", shardSize="number", shardKeepCount="number", shardWarningsEnabled="boolean",

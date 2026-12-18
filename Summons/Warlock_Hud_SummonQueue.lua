@@ -280,10 +280,12 @@ events:SetScript("OnEvent", function(_, event, ...)
     local keywords = profile and profile.summonKeywords
         or api.DefaultSummonKeywords
     local request = message:match("^%s*(.-)%s*$")
-    if not request then return end
+    request = request:lower()
+    local searchMessage = profile and profile.summonSearchMessage == true
     local matched = false
     for keyword in keywords:gmatch("[A-Za-z0-9]+") do
-        if request:lower() == keyword:lower() then
+        local word = keyword:lower()
+        if request == word or (searchMessage and request:find("%f[%w]" .. word .. "%f[%W]")) then
             matched = true
             break
         end
