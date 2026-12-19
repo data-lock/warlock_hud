@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.0
+
+- Added configurable yellow expiry warnings and a two-second red recast cue to the main Target DoTs row for Corruption, Immolate, Banes, and Curses.
+
 ## v1.2.6
 
 - Added **Search the whole message for keywords** under **Warlock HUD → Summons**. Enable it to queue requests like `123 plz`. Keywords match whole words regardless of capitalization. Exact-message matching remains the default.

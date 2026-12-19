@@ -11,7 +11,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local spells = Panel("Warlock HUD - Tracked Auras")
     Text(spells, "Check effects to track. Banes, Curses, and Drains share one HUD slot.",
         20, -50, "GameFontHighlightSmall")
-    Text(spells, "Default menus choose the idle icon shown for each shared slot.",
+    Text(spells, "Yellow warns before estimated expiry. Red means the tracked target slot is empty after a cast.",
         20, -69, "GameFontHighlightSmall")
     local spellGroups = {
         { title = "Core Effects", x = 20, y = -90,
@@ -132,10 +132,49 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         function(value) Profile().dotTimerMilliseconds = value end,
         "Applies to Target DoTs and Multi-Target DoTs. Saves now; native timers update when combat and aura protection allow a rebuild.",
         nil, 22, 5)
+    local function FlashLabel(seconds)
+        if seconds == 0 then return "Off" end
+        return seconds == 1 and "1 second" or seconds .. " seconds"
+    end
+    local function FlashMenu(label, key, y)
+        Text(spells, label, 505, y, "GameFontHighlight")
+        local flashMenu = CreateFrame("Frame", nil, spells, "UIDropDownMenuTemplate")
+        flashMenu:SetPoint("TOPLEFT", spells, "TOPLEFT", 488, y - 10)
+        UIDropDownMenu_SetWidth(flashMenu, 115)
+        UIDropDownMenu_Initialize(flashMenu, function(_, level)
+            if (level or 1) ~= 1 then return end
+            local profile = Profile()
+            if not profile then return end
+            for seconds = 0, 5 do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = FlashLabel(seconds)
+                info.checked = seconds == (profile[key] or 3)
+                info.func = function()
+                    local activeProfile = Profile()
+                    if not activeProfile then return end
+                    activeProfile[key] = seconds
+                    api.RefreshDotFlash()
+                    UIDropDownMenu_SetText(flashMenu, FlashLabel(seconds))
+                end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end)
+        refreshers[#refreshers + 1] = function()
+            local profile = Profile()
+            UIDropDownMenu_SetText(flashMenu, FlashLabel(profile and profile[key] or 3))
+        end
+    end
+    FlashMenu("DoT expiry flash", "dotFlashSeconds", -255)
+    FlashMenu("Bane expiry flash", "baneFlashSeconds", -315)
+    FlashMenu("Curse expiry flash", "curseFlashSeconds", -375)
     ResetPageButton(spells, "Tracked Auras", function()
         for _, spell in ipairs(api.Spells) do Profile().enabled[spell.name] = nil end
         Profile().defaultDotIcons = {}
         Profile().colorActiveDoTs = nil
+        Profile().baneFlashSeconds = 3
+        Profile().curseFlashSeconds = 3
+        Profile().dotFlashSeconds = 3
+        api.RefreshDotFlash()
         Profile().dotTimerMilliseconds = true
         MarkChanged()
     end, 350, -540)

@@ -1805,12 +1805,115 @@ local function BuildMainAnchor(saved, mainOrder)
     return rowWidth
 end
 
+-- Estimate from successful player casts. The native button owns aura visibility.
+local flashProbe, flashBySpellID, flashFamilyByID = {}, {}, {}
+local function StopRefreshFlash(entry)
+    if entry.timer then
+        entry.timer:Cancel()
+        entry.timer = nil
+    end
+    entry.animation:Stop()
+    entry.recastPulse:Stop()
+    entry.recast:Hide()
+end
+
+local function ClearRefreshFlashes()
+    for _, entry in pairs(flashProbe) do StopRefreshFlash(entry) end
+end
+
+local function FlashTargetGUID()
+    local ok, guid = pcall(UnitGUID, "target")
+    if ok and (not issecretvalue or not issecretvalue(guid)) and type(guid) == "string" then
+        return guid
+    end
+end
+
+local RECAST_FLASH_SECONDS = 2
+local function ScheduleRefreshFlash(entry, expires, now)
+    StopRefreshFlash(entry)
+    entry.currentExpiry = expires
+    local seconds = profile and profile[entry.setting] or 3
+    if seconds == 0 or not expires then return end
+    local function PlayRecast()
+        entry.timer = nil
+        entry.animation:Stop()
+        local remaining = expires + RECAST_FLASH_SECONDS - GetTime()
+        if remaining <= 0 then return end
+        entry.recast:Show()
+        entry.recastPulse:Play()
+        entry.status = "estimated recast window"
+        entry.timer = C_Timer.NewTimer(remaining, function()
+            entry.timer = nil
+            entry.recastPulse:Stop()
+            entry.recast:Hide()
+            entry.status = "estimate expired"
+        end)
+    end
+    local function PlayWarning()
+        entry.timer = nil
+        local remaining = expires - GetTime()
+        if remaining <= 0 then PlayRecast(); return end
+        entry.animation:Play()
+        entry.status = "estimated warning played"
+        entry.timer = C_Timer.NewTimer(remaining, PlayRecast)
+    end
+    if expires - now <= seconds then
+        PlayWarning()
+    else
+        entry.timer = C_Timer.NewTimer(expires - now - seconds, PlayWarning)
+    end
+end
+
+local function AttachRefreshFlash(anchor, x, iconSize, spell, ids)
+    -- Let the native visibility driver handle target death during combat.
+    local living = CreateFrame("Frame", nil, anchor)
+    living:SetSize(iconSize, iconSize)
+    living:SetPoint("CENTER", anchor, "CENTER", x, 0)
+    living:SetFrameLevel(anchor:GetFrameLevel())
+    living:EnableMouse(false)
+    RegisterStateDriver(living, "visibility", "[@target,exists,nodead] show; hide")
+    local recast = living:CreateTexture(nil, "OVERLAY", nil, 1)
+    recast:SetSize(iconSize, iconSize)
+    recast:SetPoint("CENTER", living, "CENTER")
+    recast:SetColorTexture(1, 0.06, 0.03, 0.72)
+    recast:Hide()
+    local recastPulse = recast:CreateAnimationGroup()
+    recastPulse:SetLooping("BOUNCE")
+    local redFade = recastPulse:CreateAnimation("Alpha")
+    redFade:SetFromAlpha(1)
+    redFade:SetToAlpha(0.15)
+    redFade:SetDuration(0.5)
+
+    -- Both cues inherit visibility; yellow draws above the native icon.
+    local overlay = CreateFrame("Frame", nil, living)
+    overlay:SetAllPoints(living)
+    overlay:SetFrameLevel(hudRoot:GetFrameLevel() + 6)
+    overlay:EnableMouse(false)
+    local glow = overlay:CreateTexture(nil, "OVERLAY", nil, 7)
+    glow:SetAllPoints(overlay)
+    glow:SetColorTexture(1, 0.72, 0.1, 1)
+    glow:SetAlpha(0)
+    local animation = glow:CreateAnimationGroup()
+    animation:SetLooping("BOUNCE")
+    local fade = animation:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetToAlpha(0.9)
+    fade:SetDuration(0.5)
+    local entry = { living = living, recast = recast, recastPulse = recastPulse, animation = animation, duration = spell.flashDuration,
+        family = spell.slot, setting = spell.slot == 2 and "baneFlashSeconds"
+            or spell.slot == 3 and "curseFlashSeconds" or "dotFlashSeconds",
+        expiresByGUID = {}, status = "waiting for cast" }
+    flashProbe[spell.name] = entry
+    for id in pairs(ids) do flashBySpellID[id] = entry end
+end
+
 local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, utilityOrder, rowWidth)
     auraContainer:SetSize(rowWidth, ICON_SIZE)
     auraContainer:SetPoint("CENTER", rowFrames.hudAnchor, "CENTER")
     local countdownFontReady = WarlockHudFonts.ConfigureCountdown(
         "WarlockHudTargetCountdownFont", profile, "fontTimerSize", 14)
 
+    flashProbe, flashBySpellID, flashFamilyByID = {}, {}, {}
     local baseCreated = {}
     for _, spell in ipairs(SPELLS) do
         local includeSpellIDs = {}
@@ -1829,6 +1932,9 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
         end
         if currentSpellID and not spell.talentEffect then
             includeSpellIDs[currentSpellID] = true
+        end
+        if spell.flashDuration and (spell.slot == 2 or spell.slot == 3) then
+            for id in pairs(includeSpellIDs) do flashFamilyByID[id] = spell.slot end
         end
         local groupKey = spell.group == 2
             and (spell.name == "Banish" and "banish" or "fear")
@@ -1872,6 +1978,10 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     icon = icon, border = MakeBorder(anchor, x, iconSize),
                 }
                 baseCreated[groupKey] = true
+            end
+
+            if spell.flashDuration then
+                AttachRefreshFlash(anchor, x, iconSize, spell, includeSpellIDs)
             end
 
             (inMain and auraContainer or utilityAuras):AddAuraSlot(
@@ -2578,6 +2688,9 @@ local function Rebuild()
         (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()) then
         return false
     end
+    ClearRefreshFlashes()
+    for _, entry in pairs(flashProbe) do UnregisterStateDriver(entry.living, "visibility") end
+    flashProbe, flashBySpellID, flashFamilyByID = {}, {}, {}
     if hudRoot then hudRoot:Hide() end
     hudRoot = nil
     container = nil
@@ -2705,6 +2818,7 @@ events:RegisterEvent("SPELLS_CHANGED")
 events:RegisterEvent("PLAYER_TALENT_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("BAG_UPDATE_COOLDOWN")
@@ -2726,7 +2840,42 @@ local function RefreshFullVisualState()
     UpdateRowVisibility()
 end
 
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if issecretvalue and issecretvalue(spellID) then return end
+        local entry = flashBySpellID[spellID]
+        local family = flashFamilyByID[spellID]
+        if not entry and not family then return end
+        local now, guid = GetTime(), FlashTargetGUID()
+        if family then
+            for _, other in pairs(flashProbe) do
+                if other.family == family and other ~= entry then
+                    if guid then other.expiresByGUID[guid] = nil end
+                    ScheduleRefreshFlash(other, nil, now)
+                end
+            end
+        end
+        if entry then
+            if entry == flashProbe["Bane of Havoc"] then entry.expiresByGUID = {} end
+            local expires = now + entry.duration
+            for key, deadline in pairs(entry.expiresByGUID) do
+                if deadline + RECAST_FLASH_SECONDS <= now then entry.expiresByGUID[key] = nil end
+            end
+            if guid then entry.expiresByGUID[guid] = expires end
+            entry.status = guid and "cast saved for selected target GUID" or "cast timed, GUID unavailable"
+            ScheduleRefreshFlash(entry, expires, now)
+        end
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_ENTERING_WORLD" then
+        local guid, now = FlashTargetGUID(), GetTime()
+        for _, entry in pairs(flashProbe) do
+            if event == "PLAYER_ENTERING_WORLD" then entry.expiresByGUID = {} end
+            local expires = guid and entry.expiresByGUID[guid]
+            entry.status = not guid and "target GUID unavailable" or "no current estimate"
+            if expires and expires > now then entry.status = "restored by target GUID" end
+            ScheduleRefreshFlash(entry, expires, now)
+        end
+    end
     -- Roster and aura events can arrive before PLAYER_LOGIN. Initialize the
     -- profile on the first event so those events cannot block HUD startup.
     if event == "PLAYER_LOGIN" or not profile then InitializeProfiles() end
@@ -3046,6 +3195,16 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudShowStones()
         return
     end
+    if message == "dotflash" then
+        local output = WarlockHudTraceHUD or Report
+        local version, build = GetBuildInfo()
+        output("DoT flash probe / client " .. tostring(version) .. " build " .. tostring(build))
+        for _, name in ipairs({ "Corruption", "Immolate" }) do
+            output(name .. ": " .. (flashProbe[name] and flashProbe[name].status or "slot not initialized"))
+        end
+        if WarlockHudOpenDebugTrace then WarlockHudOpenDebugTrace() end
+        return
+    end
     if message == "trace" and WarlockHudOpenDebugTrace then
         WarlockHudOpenDebugTrace()
         return
@@ -3106,6 +3265,12 @@ SlashCmdList.WARLOCKHUD = function(message)
 end
 
 WarlockHudAPI = {
+    RefreshDotFlash = function()
+        local now = GetTime()
+        for _, entry in pairs(flashProbe) do
+            ScheduleRefreshFlash(entry, entry.currentExpiry, now)
+        end
+    end,
     Stones = STONES,
     FeatureSpellLearned = FeatureSpellLearned,
     IsAddonEnabled = IsAddonEnabled,

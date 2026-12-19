@@ -86,6 +86,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
     return function(p)
         if type(p) ~= "table" then p = {} end
         p.mainSize = math.max(16, math.min(96, tonumber(p.mainSize) or 48))
+        for _, key in ipairs({ "dotFlashSeconds", "baneFlashSeconds", "curseFlashSeconds" }) do
+            p[key] = math.max(0, math.min(5, math.floor(tonumber(p[key]) or 3)))
+        end
         p.dotTimerMilliseconds = p.dotTimerMilliseconds ~= false
         p.cooldownSize = math.max(16, math.min(64, tonumber(p.cooldownSize) or 24))
         if not p.shardLayoutAdjusted then
