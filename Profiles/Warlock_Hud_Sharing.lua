@@ -4,7 +4,7 @@ local sharing = {}
 -- when a field's meaning changes so older clients reject incompatible codes.
 local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local sections = {
-    bars = { mainSize="number", cooldownSize="number", dotTimerMilliseconds="boolean",
+    bars = { baneFlashSeconds="number", curseFlashSeconds="number", dotFlashSeconds="number", mainSize="number", cooldownSize="number", dotTimerMilliseconds="boolean",
         multiDotEnabled="boolean", multiDotPvpMode="boolean", multiDotThreatIndicator="boolean",
         multiDotDamageEnabled="boolean",
         multiDotHideOutOfCombat="boolean",
