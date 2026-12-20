@@ -126,6 +126,10 @@ local methods = {}
 setmetatable(methods, { __index = function()
     return function() end
 end })
+function methods:CreateAnimationGroup() return CreateFrame('AnimationGroup', nil, self) end
+function methods:CreateAnimation() return CreateFrame('Animation', nil, self) end
+function methods:Play() self.playing = true end
+function methods:Stop() self.playing = false end
 function methods:SetText(value) self.text = value end
 function methods:SetFormattedText(pattern, ...)
     self.text = string.format(pattern, ...)
@@ -948,6 +952,68 @@ combat = false
 FireEvent('PLAYER_REGEN_ENABLED')
 assert(ghost.alpha == 0)
 assert(secondGhost.alpha == 0)
+-- Two independent expiry estimates, an early refresh, and token reuse.
+do
+    local timer
+    C_Timer = { NewTimer = function(delay, callback)
+        timer = { at = clock + delay, callback = callback, Cancel = function() end }
+        return timer
+    end }
+    clock = 0
+    profile.enabled.immolate, profile.enabled.curse = true, true
+    profile.multiDotExpiryWarnings = true
+    profile.multiDotShowIcons = true
+    assert(WarlockHudMultiTarget.Refresh())
+    local _, view = LatestWindow()
+    local a, b = view.scrollChild.children[1].mtdRow, view.scrollChild.children[2].mtdRow
+    for i, row in ipairs({a,b}) do
+        plates[row.unit], guids[row.unit], dots[row.unit], dead[row.unit] = 'Mob '..i, 'guid'..i, 172, nil
+        FireEvent('NAME_PLATE_UNIT_ADDED', row.unit)
+    end
+    WarlockHudMultiTarget.RecordExpiry('guid1', 'corruption', 'Corruption', 18)
+    clock = 5
+    WarlockHudMultiTarget.RecordExpiry('guid2', 'corruption', 'Corruption', 23)
+    assert(timer.at == 15)
+    clock = 15
+    timer.callback()
+    assert(a.flashSlots.corruption.phase == 'yellow' and not b.flashSlots.corruption.phase)
+    WarlockHudMultiTarget.RecordExpiry('guid1', 'corruption', 'Corruption', 33)
+    assert(not a.flashSlots.corruption.phase and timer.at == 20)
+    clock = 20
+    timer.callback()
+    assert(not a.flashSlots.corruption.phase and b.flashSlots.corruption.phase == 'yellow')
+    clock = 23
+    timer.callback()
+    assert(b.flashSlots.corruption.phase == 'red')
+    guids[b.unit] = 'replacement'
+    FireEvent('NAME_PLATE_UNIT_ADDED', b.unit)
+    assert(not b.flashSlots.corruption.phase and not b.flashSlots.corruption.red.playing)
+    clock = 30
+    timer.callback()
+    assert(a.flashSlots.corruption.phase == 'yellow' and not b.flashSlots.corruption.phase)
+    clock = 33
+    timer.callback()
+    assert(a.flashSlots.corruption.phase == 'red' and timer.at == 35)
+    clock = 35
+    timer.callback()
+    assert(not a.flashSlots.corruption.phase and not a.flashSlots.corruption.red.playing)
+    profile.baneFlashSeconds, profile.curseFlashSeconds = 5, 0
+    local record = WarlockHudMultiTarget.RecordExpiry
+    record('guid1', 'bane', 'Bane of Agony', 40)
+    record('replacement', 'bane', 'Bane of Agony', 40)
+    record('guid1', 'curse', 'Curse of Weakness', 37)
+    record('guid1', 'immolate', 'Immolate', 38)
+    assert(a.flashSlots.bane.phase == 'yellow' and b.flashSlots.bane.phase == 'yellow')
+    assert(a.flashSlots.immolate.phase == 'yellow' and not a.flashSlots.curse.phase)
+    record('guid1', 'bane', 'Bane of Doom', 95)
+    assert(not a.flashSlots.bane.phase and b.flashSlots.bane.phase == 'yellow')
+    profile.curseFlashSeconds = 2
+    record('guid1', 'curse', 'Curse of Exhaustion', 37)
+    assert(a.flashSlots.curse.phase == 'yellow')
+    record('guid1', 'bane', 'Bane of Havoc', 39)
+    record('replacement', 'bane', 'Bane of Havoc', 39)
+    assert(not a.flashSlots.bane.phase and b.flashSlots.bane.phase == 'yellow')
+end
 ''')
 
 deferred = LuaRuntime(unpack_returned_tuples=True)

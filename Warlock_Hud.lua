@@ -1899,7 +1899,7 @@ local function AttachRefreshFlash(anchor, x, iconSize, spell, ids)
     fade:SetFromAlpha(0)
     fade:SetToAlpha(0.9)
     fade:SetDuration(0.5)
-    local entry = { living = living, recast = recast, recastPulse = recastPulse, animation = animation, duration = spell.flashDuration,
+    local entry = { living = living, recast = recast, recastPulse = recastPulse, animation = animation, name = spell.name, duration = spell.flashDuration,
         family = spell.slot, setting = spell.slot == 2 and "baneFlashSeconds"
             or spell.slot == 3 and "curseFlashSeconds" or "dotFlashSeconds",
         expiresByGUID = {}, status = "waiting for cast" }
@@ -2818,6 +2818,7 @@ events:RegisterEvent("SPELLS_CHANGED")
 events:RegisterEvent("PLAYER_TALENT_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
@@ -2840,13 +2841,73 @@ local function RefreshFullVisualState()
     UpdateRowVisibility()
 end
 
-events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+local sentExpiryCast, sentExpiryTarget
+local mtdCastStatus = "no tracked cast observed"
+-- If the sent event omits its destination, only use the selected mob when
+-- neither alternate targeting token could identify a different unit.
+local function SoleFlashTarget(guid)
+    if not guid then return nil end
+    for _, token in ipairs({ "focus", "mouseover" }) do
+        local exists = UnitExists(token)
+        if issecretvalue and issecretvalue(exists) then return nil end
+        if exists then
+            local same = UnitIsUnit(token, "target")
+            if (issecretvalue and issecretvalue(same)) or not same then return nil end
+        end
+    end
+    return guid
+end
+events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID, sentSpellID)
+    if event == "UNIT_SPELLCAST_SENT" then
+        -- SENT supplies target name, cast GUID, spell ID in that order.
+        if not profile or not profile.multiDotExpiryWarnings
+            or (issecretvalue and issecretvalue(sentSpellID))
+            or (not flashBySpellID[sentSpellID] and not flashFamilyByID[sentSpellID]) then return end
+        sentExpiryCast, sentExpiryTarget = nil, nil
+        if issecretvalue and (issecretvalue(castGUID) or issecretvalue(spellID)) then return end
+        if type(castGUID) ~= "string" or castGUID == "" or type(spellID) ~= "string" then return end
+        local destination
+        for _, token in ipairs({ "target", "focus", "mouseover" }) do
+            local exists = UnitExists(token)
+            if issecretvalue and issecretvalue(exists) then return end
+            if exists then
+                local name = UnitName(token)
+                if issecretvalue and issecretvalue(name) then return end
+                if name == castGUID then
+                    local guid = UnitGUID(token)
+                    if (issecretvalue and issecretvalue(guid)) or type(guid) ~= "string"
+                        or (destination and destination ~= guid) then return end
+                    destination = guid
+                end
+            end
+        end
+        sentExpiryCast, sentExpiryTarget = spellID, destination
+        return
+    end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if issecretvalue and issecretvalue(spellID) then return end
         local entry = flashBySpellID[spellID]
         local family = flashFamilyByID[spellID]
         if not entry and not family then return end
         local now, guid = GetTime(), FlashTargetGUID()
+        if profile.multiDotExpiryWarnings and WarlockHudMultiTarget then
+            local destination
+            if sentExpiryTarget and (not issecretvalue or not issecretvalue(castGUID))
+                and castGUID == sentExpiryCast then
+                destination = sentExpiryTarget
+                mtdCastStatus = "matched sent destination"
+            elseif not sentExpiryCast then
+                destination = SoleFlashTarget(guid)
+                mtdCastStatus = destination and "estimated from selected target" or "no unambiguous readable target"
+            else
+                mtdCastStatus = "sent destination or cast ID did not match"
+            end
+            sentExpiryCast, sentExpiryTarget = nil, nil
+            if destination then
+                WarlockHudMultiTarget.RecordExpiry(destination, MAIN_KEYS[family or entry.family],
+                    entry and entry.name, entry and (now + entry.duration))
+            end
+        end
         if family then
             for _, other in pairs(flashProbe) do
                 if other.family == family and other ~= entry then
@@ -3195,6 +3256,13 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudShowStones()
         return
     end
+    if message == "mtdflash" and WarlockHudMultiTarget then
+        local output = WarlockHudTraceHUD or Report
+        output("MTD expiry cast: " .. mtdCastStatus)
+        output(WarlockHudMultiTarget.ExpiryReport())
+        if WarlockHudOpenDebugTrace then WarlockHudOpenDebugTrace() end
+        return
+    end
     if message == "dotflash" then
         local output = WarlockHudTraceHUD or Report
         local version, build = GetBuildInfo()
@@ -3266,6 +3334,7 @@ end
 
 WarlockHudAPI = {
     RefreshDotFlash = function()
+        if WarlockHudMultiTarget then WarlockHudMultiTarget.SyncExpiry() end
         local now = GetTime()
         for _, entry in pairs(flashProbe) do
             ScheduleRefreshFlash(entry, entry.currentExpiry, now)

@@ -388,6 +388,93 @@ local CastTexture, CreateAuraSlot = WarlockHudMultiTargetAuras.New(Plain, Profil
     PlaceDot, SLOT_KEYS, ICON_CROP, COUNTDOWN_FONT,
     function() return countdownFontReady end)
 
+-- Only verified cast destinations are eligible for a row warning. Timers
+-- belong to GUIDs; nameplate tokens and compacted row positions can be reused.
+local expiryByGUID = {}
+local expiryTimer, nextTransition
+local lastExpiryTransition = "none since reload"
+local expirySettings = { corruption = "dotFlashSeconds", immolate = "dotFlashSeconds",
+    bane = "baneFlashSeconds", curse = "curseFlashSeconds" }
+
+local function SetExpiryPhase(slot, phase)
+    if phase == slot.phase then return end
+    if slot.phase then
+        slot.yellow:Stop()
+        slot.red:Stop()
+    end
+    slot.phase = phase
+    if phase == "yellow" then slot.yellow:Play()
+    elseif phase == "red" then slot.red:Play() end
+end
+
+local function HideExpiry(row)
+    if row.flashSlots then
+        for _, slot in pairs(row.flashSlots) do SetExpiryPhase(slot, nil) end
+    end
+end
+
+local function SyncExpiry()
+    if not next(expiryByGUID) and not expiryTimer then return end
+    local p, now = Profile(), GetTime()
+    local enabled = p.multiDotExpiryWarnings and p.multiDotEnabled
+        and p.multiDotShowIcons ~= false and api.IsAddonEnabled()
+    local deadline
+    for guid, effects in pairs(expiryByGUID) do
+        for key, effect in pairs(effects) do
+            local seconds = p[expirySettings[key]] or 3
+            local expires = effect.expires
+            if not enabled or seconds == 0 or expires + 2 <= now then
+                effects[key] = nil
+            else
+                local transition = expires + 2
+                if now < expires - seconds then transition = expires - seconds
+                elseif now < expires then transition = expires end
+                deadline = math.min(deadline or transition, transition)
+            end
+        end
+        if not next(effects) then expiryByGUID[guid] = nil end
+    end
+    for _, row in ipairs(rows) do
+        if row.flashSlots then
+            local effects = deadline and row.present and expiryByGUID[ReadableGuid(row.unit)]
+            for key, slot in pairs(row.flashSlots) do
+                local effect = effects and effects[key]
+                local phase
+                if effect and now >= effect.expires - (p[expirySettings[key]] or 3) then
+                    phase = now < effect.expires and "yellow" or "red"
+                end
+                if phase and phase ~= slot.phase then lastExpiryTransition = row.unit .. " " .. key .. " " .. phase end
+                SetExpiryPhase(slot, phase)
+            end
+        end
+    end
+    if nextTransition ~= deadline then
+        if expiryTimer then expiryTimer:Cancel() end
+        expiryTimer, nextTransition = nil, deadline
+        if deadline then
+            expiryTimer = C_Timer.NewTimer(math.max(0, deadline - now), function()
+                nextTransition = nil
+                SyncExpiry()
+                if not next(expiryByGUID) then expiryTimer = nil end
+            end)
+        end
+    end
+end
+
+local function MakeRowPulse(parent, anchor, r, g, b)
+    local tint = parent:CreateTexture(nil, "OVERLAY", nil, 7)
+    tint:SetAllPoints(anchor)
+    tint:SetColorTexture(r, g, b, 1)
+    tint:SetAlpha(0)
+    local pulse = tint:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetToAlpha(0.9)
+    fade:SetDuration(0.5)
+    return pulse
+end
+
 local function SameEffects(current)
     if #current ~= DOT_SLOTS then return false end
     local included = {}
@@ -399,6 +486,7 @@ local function SameEffects(current)
 end
 
 local function RetireWindow()
+    for _, row in ipairs(rows) do HideExpiry(row) end
     damage.SetDebugEnabled(false)
     if visibilityDriver and UnregisterStateDriver then
         UnregisterStateDriver(root, "visibility")
@@ -414,6 +502,7 @@ local function RetireWindow()
     builtTimerMilliseconds = nil
 end
 
+local builtExpiryWarnings
 local function Build()
     if built or not Safe() then pending = true; return false end
     local p = Profile()
@@ -764,6 +853,15 @@ local function Build()
                     ICON_CROP, 1 - ICON_CROP)
                 idle:SetDesaturated(p.colorActiveDoTs ~= false)
                 idle:SetAlpha(0.38)
+                if expirySettings[key] and source ~= "ghost" and p.multiDotExpiryWarnings then
+                    local overlay = CreateFrame("Frame", nil, iconHolder)
+                    overlay:SetAllPoints(idle)
+                    overlay:SetFrameLevel(auras:GetFrameLevel() + 3)
+                    overlay:EnableMouse(false)
+                    row.flashSlots = row.flashSlots or {}
+                    row.flashSlots[key] = { yellow = MakeRowPulse(overlay, overlay, 1, 0.72, 0.1),
+                        red = MakeRowPulse(iconHolder, idle, 1, 0.06, 0.03) }
+                end
             end
         end
         if source ~= "ghost" then
@@ -783,11 +881,13 @@ local function Build()
         UpdateIdentity(row)
     end
     NormalizeRows()
+    SyncExpiry()
     UpdateGhostRows()
     UpdateStatus()
     ApplyLayout(width, height)
     ApplyDotOrder(p)
     damage.SetDebugEnabled(damageDebug)
+    builtExpiryWarnings = p.multiDotExpiryWarnings == true
     builtTimerMilliseconds = p.dotTimerMilliseconds ~= false
     builtFontFace, builtFontSize, builtTimerFontSize =
         p.multiTargetFontFace, p.fontMultiTargetSize, p.fontMultiTargetTimerSize
@@ -799,8 +899,10 @@ end
 local function Refresh()
     local p = Profile()
     if not p then return false end
+    SyncExpiry()
     if not Safe() then pending = true; return false end
-    if built and (not SameEffects(api.GetMultiTargetEffectOrder())
+    if built and (builtExpiryWarnings ~= (p.multiDotExpiryWarnings == true)
+        or not SameEffects(api.GetMultiTargetEffectOrder())
         or builtTimerMilliseconds ~= (p.dotTimerMilliseconds ~= false)
         or builtFontFace ~= p.multiTargetFontFace
         or builtFontSize ~= p.fontMultiTargetSize
@@ -834,6 +936,34 @@ local probe = WarlockHudMultiTargetProbe.New(function() return rows end, ROWS,
     Plain, GroupThreat, TargetsGroup, TargetedByGroup)
 
 WarlockHudMultiTarget = {
+    SyncExpiry = SyncExpiry,
+    ExpiryReport = function()
+        local p, active, matched, live = Profile(), 0, 0, 0
+        for _, effects in pairs(expiryByGUID) do
+            for _ in pairs(effects) do active = active + 1 end
+        end
+        for _, row in ipairs(rows) do
+            if row.present and row.flashSlots then
+                live = live + 1
+                if expiryByGUID[ReadableGuid(row.unit)] then matched = matched + 1 end
+            end
+        end
+        return string.format("MTD flash: enabled=%s icons=%s seconds=%s live overlays=%d casts=%d matched rows=%d last pulse=%s",
+            tostring(p.multiDotExpiryWarnings == true), tostring(p.multiDotShowIcons ~= false),
+            tostring(p.dotFlashSeconds or 3), live, active, matched, lastExpiryTransition)
+    end,
+    RecordExpiry = function(guid, key, name, expires)
+        if not expirySettings[key] then return end
+        if name == "Bane of Havoc" then
+            for _, effects in pairs(expiryByGUID) do
+                if effects.bane and effects.bane.name == name then effects.bane = nil end
+            end
+        end
+        local effects = expiryByGUID[guid] or {}
+        effects[key] = expires and { name = name, expires = expires } or nil
+        expiryByGUID[guid] = effects
+        SyncExpiry()
+    end,
     Performance = function(enabled)
         if enabled == true then perf = { full = 0, identities = 0, layouts = 0, damage = 0 } end
         if enabled == false then perf = nil end
@@ -1005,6 +1135,7 @@ local function FlushQueuedRefresh()
         refreshIdentityUnits[unit] = nil
     end
     NormalizeRows()
+    SyncExpiry()
     UpdateGhostRows()
     UpdateRowLayout()
 end
@@ -1022,6 +1153,10 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_ENTERING_WORLD" then
+        expiryByGUID = {}
+        SyncExpiry()
+    end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD"
         or event == "ZONE_CHANGED_NEW_AREA" then
         local _, instanceType
@@ -1057,6 +1192,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         ApplyAppearance()
         for _, row in ipairs(rows) do UpdateIdentity(row) end
         NormalizeRows()
+        SyncExpiry()
         UpdateGhostRows()
         UpdateStatus()
         ReflowRows()
@@ -1074,6 +1210,7 @@ events:SetScript("OnEvent", function(_, event, unit)
         for _, row in ipairs(rows) do
             if row.unit == unit then
                 -- A newly assigned token may refer to a different mob.
+                HideExpiry(row)
                 ClearIdentity(row)
                 damage.Clear(row)
                 -- The token may now denote another creature. Ask Blizzard's

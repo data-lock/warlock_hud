@@ -61,6 +61,11 @@ function WarlockHudOptionsMultiTarget.Build(context)
         end,
         "Hide or show the native DoT icons in each row. Saved immediately; visual changes wait until safe.", false)
 
+    Check(multiDotPanel, 300, -263, "Show debuff expiry warnings",
+        function() return Profile().multiDotExpiryWarnings == true end,
+        function(value) Profile().multiDotExpiryWarnings = value end,
+        "Pulse Corruption, Immolate, Banes, and Curses on live rows using their warning times from Tracked Auras. Enabling in combat takes effect after combat.", false)
+
     Text(multiDotPanel, "Appearance", 20, -300, "GameFontNormal")
     Button(multiDotPanel, "Reset position", 20, -325, 130, function()
         if InCombatLockdown() then return end
