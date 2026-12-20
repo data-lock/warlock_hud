@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1
+
+- Added optional per-enemy expiry warnings for Corruption, Immolate, Banes, and Curses in Multi-Target DoTs. Enable them under Multi-Target DoTs and adjust warning times under Tracked Auras.
+
 ## v1.3.0
 
 - Added configurable yellow expiry warnings and a two-second red recast cue to the main Target DoTs row for Corruption, Immolate, Banes, and Curses.
