@@ -910,7 +910,7 @@ local function ReadWeaponCoating()
         return nil
     end
     local ok, status, remainingMs = pcall(function()
-        local oilFound = false
+        local oilFound, oilRemaining = false, nil
         local slots = { 0, 1, 2 }
         for _, slot in ipairs(slots) do
             local enchants = C_Item.GetWeaponEnchantInfo(slot)
@@ -932,23 +932,25 @@ local function ReadWeaponCoating()
                     and not firestoneIcon and not spellstoneIcon then
                     return nil
                 end
-                if present and (consumeState.firestoneEnchantIDs[id]
-                    or firestoneIcon) then
+                if present then
                     local timeLeft = enchant.timeLeft
-                    if issecretvalue and issecretvalue(timeLeft) then
-                        return "firestone"
+                    if (issecretvalue and issecretvalue(timeLeft)) or type(timeLeft) ~= "number" then
+                        timeLeft = nil
                     end
-                    return "firestone", type(timeLeft) == "number" and timeLeft or nil
+                    if consumeState.firestoneEnchantIDs[id] or firestoneIcon then
+                        return "firestone", timeLeft
+                    end
+                    if spellstoneIcon or (consumeState.spellstoneEnchantIDs
+                        and consumeState.spellstoneEnchantIDs[id]) then
+                        return "spellstone", timeLeft
+                    end
+                    if consumeState.oilEnchantIDs[id] then
+                        oilFound, oilRemaining = true, oilRemaining or timeLeft
+                    end
                 end
-                if present and consumeState.spellstoneEnchantIDs
-                    and (consumeState.spellstoneEnchantIDs[id]
-                        or spellstoneIcon) then
-                    return "spellstone"
-                end
-                if present and consumeState.oilEnchantIDs[id] then oilFound = true end
             end
         end
-        return oilFound and "oil" or false
+        return oilFound and "oil" or false, oilRemaining
     end)
     if not ok or (issecretvalue and issecretvalue(status)) then return nil end
     if issecretvalue and issecretvalue(remainingMs) then remainingMs = nil end
@@ -977,20 +979,22 @@ local function UpdateConsumableGlows()
         elseif coating == false then coatingStatus = false end
         SetMissingGlow(oilGlow, coatingStatus, profile.colorActiveConsumes)
         if coating ~= nil and consumeState.oilIcon then
+            local previousCoating = consumeState.coating
             consumeState.coating = coating
             local texture = coating == "firestone" and consumeState.firestoneTexture
                 or coating == "spellstone" and consumeState.spellstoneTexture
                 or consumeState.oilTexture
             consumeState.oilIcon:SetTexture(texture)
-            if coating == "firestone" and type(remainingMs) == "number"
+            if coatingActive and type(remainingMs) == "number"
                 and remainingMs > 0 and consumeState.coatingCooldown then
-                local seconds = math.min(7200, remainingMs / 1000)
+                local seconds = remainingMs / 1000
+                local duration = math.max(seconds, coating == "oil" and 1800 or 7200)
                 local now = GetTime()
                 consumeState.coatingExpiresAt = now + seconds
                 local shown = pcall(consumeState.coatingCooldown.SetCooldown,
-                    consumeState.coatingCooldown, now - (7200 - seconds), 7200)
+                    consumeState.coatingCooldown, now + seconds - duration, duration)
                 consumeState.coatingCooldown:SetShown(shown)
-            elseif coating ~= "firestone" then
+            elseif not coatingActive or previousCoating ~= coating or remainingMs == 0 then
                 consumeState.coatingExpiresAt = nil
                 if consumeState.coatingCooldown then
                     consumeState.coatingCooldown:Hide()
@@ -2472,7 +2476,7 @@ local function Build()
             GameTooltip:SetText(coatingNames[consumeState.coating] or "Weapon Buff")
             GameTooltip:AddLine("Tracks Wizard Oil, Firestone, or Spellstone on your weapon.",
                 1, 1, 1, true)
-            if consumeState.coating == "firestone" then
+            if coatingNames[consumeState.coating] then
                 if consumeState.coatingExpiresAt then
                     local seconds = math.max(0, math.floor(
                         consumeState.coatingExpiresAt - GetTime()))
@@ -2486,9 +2490,7 @@ local function Build()
                     GameTooltip:AddLine("Remaining time unavailable.",
                         1, 1, 1, true)
                 end
-            else
-                GameTooltip:AddLine("No HUD timer is shown for this weapon buff.",
-                    1, 1, 1, true)
+
             end
             GameTooltip:Show()
         end)
@@ -2512,6 +2514,7 @@ local function Build()
         coatingCooldown:SetDrawBling(false)
         coatingCooldown:SetDrawEdge(false)
         coatingCooldown:SetHideCountdownNumbers(true)
+        coatingCooldown:SetSwipeColor(0, 0, 0, 0.6)
         coatingCooldown:SetReverse(true)
         coatingCooldown:Hide()
         consumeState.coatingCooldown = coatingCooldown

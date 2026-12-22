@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.2
+
+- Updated the Weapon Buff icon to show remaining Wizard Oil, Firestone, and Spellstone time with a cooldown swipe.
+
 ## v1.3.1
 
 - Added optional per-enemy expiry warnings for Corruption, Immolate, Banes, and Curses in Multi-Target DoTs. Enable them under Multi-Target DoTs and adjust warning times under Tracked Auras.
