@@ -82,6 +82,15 @@ assert(consumeState.coatingCooldown.shown == true)
 assert(consumeState.coatingCooldown.duration == 7200)
 assert(math.abs(consumeState.coatingCooldown.start + 228.737) < 0.001)
 assert(consumeState.coatingExpiresAt == 6971.263)
+consumeState.spellstoneEnchantIDs = { [9998] = true }
+for _, sample in ipairs({ {2628, 1800}, {9998, 7200} }) do
+    C_Item.GetWeaponEnchantInfo = function()
+        return { { hasEnchant=true, enchantID=sample[1], timeLeft=600000 } }
+    end
+    UpdateConsumableGlowsForTest()
+    assert(consumeState.coatingCooldown.shown and consumeState.coatingCooldown.duration == sample[2])
+    assert(consumeState.coatingExpiresAt == 700)
+end
 C_Item.GetWeaponEnchantInfo = function()
     return { { hasEnchant=true, enchantType=2, enchantID=2628 },
         { hasEnchant=true, enchantType=3, enchantID=1803 } }
