@@ -70,10 +70,12 @@ consumeState.firestoneEnchantIDs = WarlockHudPlayerEffects.FirestoneEnchantIDs
 consumeState.spellstoneEnchantIDs = WarlockHudPlayerEffects.SpellstoneEnchantIDs
 consumeState.firestoneEnchantIconID = WarlockHudPlayerEffects.FirestoneEnchantIconID
 consumeState.spellstoneEnchantIconID = WarlockHudPlayerEffects.SpellstoneEnchantIconID
+local soulLinkNames = { "Soul Link" }
 local buffIDs = {}
 local buffSlotCreated = {}
 
 for _, buff in ipairs(BUFFS) do
+    if buff.key == "soullink" then soulLinkNames = buff.names end
     buffIDs[buff.key] = {}
     for _, id in ipairs(buff.ids) do buffIDs[buff.key][id] = true end
 end
@@ -868,8 +870,37 @@ local function SetMissingGlow(glow, status, colorActive)
     if not missing and glow.pulseIcon then glow.pulseIcon:SetAlpha(1) end
 end
 
+local armorNames = { "Demon Armor", "Demon Skin" }
+local function AddSpellName(names, id)
+    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+    if type(name) ~= "string" or name == "" then return end
+    for _, existing in ipairs(names) do
+        if existing == name then return end
+    end
+    names[#names + 1] = name
+end
+
+local function RefreshArmorNames()
+    AddSpellName(armorNames, 706)
+    AddSpellName(armorNames, 687)
+end
+
+local function RefreshLocalizedNames()
+    RefreshArmorNames()
+    for _, buff in ipairs(BUFFS) do
+        for id in pairs(buffIDs[buff.key]) do AddSpellName(buff.names, id) end
+    end
+    for id in pairs(wellFedIDs) do AddSpellName(WELL_FED_NAMES, id) end
+    for _, effect in ipairs(consumeState.effects) do
+        for id in pairs(effect.ids) do
+            AddSpellName(effect.names, id)
+            if effect.learnNames then AddSpellName(effect.learnNames, id) end
+        end
+    end
+end
+
 local function UpdateArmorGlow()
-    SetMissingGlow(armorGlow, ReadPlayerBuffNames({ "Demon Armor", "Demon Skin" }),
+    SetMissingGlow(armorGlow, ReadPlayerBuffNames(armorNames),
         profile.colorActiveBuffs)
 end
 
@@ -1130,7 +1161,7 @@ local function ObserveReadyCheckEffect(key)
     if key == "armor" then
         local ids = {}
         for _, spellID in ipairs(ARMOR_IDS) do ids[spellID] = true end
-        return ObserveAuraSet("player", ids, { "Demon Armor", "Demon Skin" })
+        return ObserveAuraSet("player", ids, armorNames)
     end
     if key == "sacrifice" then
         local combined = { known = true, active = false }
@@ -1214,15 +1245,27 @@ end
 
 local function ReadSoulLink()
     if InCombatLockdown() or not C_UnitAuras
-        or not C_UnitAuras.GetAuraDataBySpellName
-        or (C_Secrets and C_Secrets.ShouldAurasBeSecret
-            and C_Secrets.ShouldAurasBeSecret()) then return nil end
+        or (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()) then return nil end
+    local byID, byName = C_UnitAuras.GetAuraDataBySpellID, C_UnitAuras.GetAuraDataBySpellName
+    if not byID and not byName then return nil end
+    local unknown = false
     for _, unit in ipairs({ "pet", "player" }) do
-        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName,
-            unit, "Soul Link", "HELPFUL")
-        if not ok or (issecretvalue and issecretvalue(aura)) then return nil end
-        if aura then return true end
+        if byID then
+            for id in pairs(buffIDs.soullink) do
+                local ok, aura = pcall(byID, unit, id, "HELPFUL")
+                if not ok or (issecretvalue and issecretvalue(aura)) then unknown = true
+                elseif aura then return true end
+            end
+        end
+        if byName then
+            for _, name in ipairs(soulLinkNames) do
+                local ok, aura = pcall(byName, unit, name, "HELPFUL")
+                if not ok or (issecretvalue and issecretvalue(aura)) then unknown = true
+                elseif aura then return true end
+            end
+        end
     end
+    if unknown then return nil end
     return false
 end
 
@@ -2067,6 +2110,7 @@ local function Build()
         (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()) then
         return
     end
+    RefreshLocalizedNames()
     LearnConsumables()
 
     if not C_AddOns or not C_AddOns.LoadAddOn then
@@ -2343,7 +2387,7 @@ local function Build()
     for _, spellID in ipairs(ARMOR_IDS) do
         armorIDs[spellID] = true
     end
-    for _, spellName in ipairs({ "Demon Armor", "Demon Skin" }) do
+    for _, spellName in ipairs(armorNames) do
         local currentArmorID = C_Spell.GetSpellIDForSpellIdentifier(spellName)
         if currentArmorID then
             armorIDs[currentArmorID] = true
