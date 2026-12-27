@@ -63,6 +63,17 @@ local function FindRecipient(label)
     end
 end
 
+local function SoulstoneNames()
+    local names = { "Soulstone Resurrection", "Soulstone" }
+    if C_Spell and C_Spell.GetSpellName then
+        for spellID in pairs(SOULSTONE_AURAS) do
+            local name = C_Spell.GetSpellName(spellID)
+            if Public(name) then names[#names + 1] = name end
+        end
+    end
+    return names
+end
+
 local function FindSoulstoneAura(unit)
     if not C_UnitAuras or not C_UnitAuras.GetAuraDataBySpellName then return nil end
     local ok, aura = pcall(function()
@@ -72,14 +83,7 @@ local function FindSoulstoneAura(unit)
                 if found then return found end
             end
         end
-        local names = { "Soulstone Resurrection", "Soulstone" }
-        if C_Spell and C_Spell.GetSpellName then
-            for spellID in pairs(SOULSTONE_AURAS) do
-                local name = C_Spell.GetSpellName(spellID)
-                if Public(name) then names[#names + 1] = name end
-            end
-        end
-        for _, name in ipairs(names) do
+        for _, name in ipairs(SoulstoneNames()) do
             local found = C_UnitAuras.GetAuraDataBySpellName(unit, name, "HELPFUL")
             if found then return found end
         end
@@ -120,8 +124,7 @@ local function CheckAssignedSoulstone(unit)
             if aura then found = true; break end
         end
     else
-        local names = { "Soulstone Resurrection", "Soulstone" }
-        for _, name in ipairs(names) do
+        for _, name in ipairs(SoulstoneNames()) do
             local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName,
                 unit, name, "HELPFUL")
             if not ok or (aura ~= nil and not Public(aura)) then return end

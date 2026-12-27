@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.3
+
+- Fixed false Demon Armor reminders on German clients and improved localized detection for Soul Link, pet cooldowns, Demonic Brand, group buffs, consumables, and assigned Soulstones.
+
 ## v1.3.2
 
 - Updated the Weapon Buff icon to show remaining Wizard Oil, Firestone, and Spellstone time with a cooldown swipe.

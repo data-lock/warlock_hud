@@ -124,3 +124,26 @@ combat = true
 assert(ReadWeaponCoatingForTest() == nil)
 """)
 print("Consumables weapon-oil status smoke tests OK")
+
+# German-client names must suppress the reminder for either active armor.
+armor = LuaRuntime(unpack_returned_tuples=True)
+armor.execute(source[source.index("local function ReadPlayerBuffNames"):source.index("local function ReadPlayerBuffIDs")]
+    + "local profile, armorGlow = {}, {}\n"
+    + "local function SetMissingGlow(_, active) armorMissing = active == false end\n"
+    + source[source.index("local armorNames ="):source.index("local function UpdateWellFedGlow")]
+    + """
+local names = { [706] = "Dämonenrüstung", [687] = "Dämonenhaut" }
+C_Spell = { GetSpellName = function(id) return names[id] end }
+local active
+C_UnitAuras = { GetAuraDataBySpellName = function(_, name) return name == active or nil end }
+RefreshArmorNames()
+for _, name in pairs(names) do
+    active = name
+    UpdateArmorGlow()
+    assert(armorMissing == false)
+end
+active = nil
+UpdateArmorGlow()
+assert(armorMissing == true)
+""")
+print("Localized armor reminder smoke tests OK")

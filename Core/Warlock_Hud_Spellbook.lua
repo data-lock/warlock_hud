@@ -53,12 +53,13 @@ end
 local function KnowsDemonicBrand()
     -- Passive talents may not be reported as known spellbook spells. Prefer
     -- the active talent group's learned rank when the talent API is present.
+    local localized = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(1293695)
     if GetNumTalents and GetTalentInfo then
         local ok, count = pcall(GetNumTalents, 2)
         if ok and type(count) == "number" then
             for index = 1, count do
                 local found, name, _, _, _, rank = pcall(GetTalentInfo, 2, index)
-                if found and name == "Demonic Brand" then
+                if found and name and (name == localized or name == "Demonic Brand") then
                     return type(rank) == "number" and rank > 0
                 end
             end
@@ -136,15 +137,25 @@ local function PetSpellID(spellName)
     local bank = Enum and Enum.SpellBookSpellBank
         and Enum.SpellBookSpellBank.Pet
     if type(count) ~= "number" or count < 1 or bank == nil then return nil end
+    local baseID, localized
+    for _, ability in ipairs(WarlockHudPlayerEffects.PetCooldowns) do
+        if ability.name == spellName then
+            baseID = ability.baseID
+            localized = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(baseID)
+            break
+        end
+    end
     for slot = 1, count do
         local info = C_SpellBook.GetSpellBookItemInfo(slot, bank)
         local name = info and info.name
         if name then
             name = name:gsub("%s*%([Rr]ank%s*%d+%)$", "")
         end
-        if name and name:lower() == spellName:lower() then
-            local spellID = info.spellID or info.actionID
-            if type(spellID) == "number" then return spellID end
+        local spellID = info and (info.spellID or info.actionID)
+        if type(spellID) == "number" then
+            local rankName = localized and C_Spell.GetSpellName(spellID)
+            if spellID == baseID or (localized and (name == localized or rankName == localized))
+                or (name and name:lower() == spellName:lower()) then return spellID end
         end
     end
 end
