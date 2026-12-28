@@ -101,6 +101,7 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
     RefreshDescriptions()
 
     local function Clear(row)
+        row.markerRangeGuid = nil
         row.damageMarkersActive = false
         if row.damageEdge then pcall(row.damageEdge.SetAlpha, row.damageEdge, 0) end
         if row.portraitWarning then
@@ -138,22 +139,25 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
         return estimates
     end
 
-    local function RemainingForGuid(guid)
-        if type(guid) ~= "string" then return 0 end
-        local estimates = Estimates(casts[guid], curses[guid], GetTime())
+    local function TotalDamage(estimates)
         return (estimates["Corruption"] or 0)
             + (estimates["Bane of Agony"] or 0)
             + (estimates["Siphon Life"] or 0)
             + (estimates["Immolate"] or 0)
     end
 
+    local function RemainingForGuid(guid)
+        if type(guid) ~= "string" or not casts[guid] then return 0 end
+        return TotalDamage(Estimates(casts[guid], curses[guid], GetTime()))
+    end
+
     local function EstimatesForGuid(guid)
-        if type(guid) ~= "string" then return {} end
+        if type(guid) ~= "string" then return {}, 0 end
         local now = GetTime()
         local estimates = Estimates(casts[guid], curses[guid], now)
         estimates["Curse of the Elements"] = curses[guid]
             and now < curses[guid].ends and 1 or 0
-        return estimates
+        return estimates, TotalDamage(estimates)
     end
 
     local function DebugRow()
@@ -236,6 +240,18 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
     local emptyEstimates = {}
     local nextCleanup = 0
     local disabled = false
+    local hadDamageCasts = false
+    local function SetMarkerRanges(row)
+        local ok, maximum = pcall(UnitHealthMax, row.unit)
+        if not ok or not ((issecretvalue and issecretvalue(maximum))
+            or type(maximum) == "number") then return false end
+        -- Only cache the GUID. The native bars receive the potentially secret maximum.
+        return pcall(row.damageMarker.SetMinMaxValues, row.damageMarker, 0, maximum)
+            and pcall(row.baneMarker.SetMinMaxValues, row.baneMarker, 0, maximum)
+            and pcall(row.siphonMarker.SetMinMaxValues, row.siphonMarker, 0, maximum)
+            and pcall(row.immolateMarker.SetMinMaxValues, row.immolateMarker, 0, maximum)
+    end
+
     local function Update()
         local profile = WarlockHudAPI and WarlockHudAPI.GetProfile()
         if profile and profile.multiDotDamageEnabled == false then
@@ -245,6 +261,7 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
                     row.damageTotal = nil
                     Clear(row)
                 end
+                hadDamageCasts = false
                 disabled = true
             end
             local now = GetTime()
@@ -255,9 +272,13 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
             return
         end
         disabled = false
-        if countUpdate then countUpdate() end
         local now = GetTime()
         PruneExpired(now)
+        local hasDamageCasts = next(casts) ~= nil
+        -- Run one last pass after expiry, death, or evade to clear the display.
+        if not hasDamageCasts and not hadDamageCasts then return end
+        hadDamageCasts = hasDamageCasts
+        if countUpdate then countUpdate() end
         for _, row in ipairs(getRows()) do
             local guid = row.present and readableGuid(row.unit)
             local spells = guid and casts[guid]
@@ -275,60 +296,47 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
                 and row.damageMarker and row.baneMarker
                 and row.siphonMarker and row.immolateMarker then
                 row.damageMarkersActive = true
-                local ok, maximum = pcall(UnitHealthMax, row.unit)
-                if ok and ((issecretvalue and issecretvalue(maximum))
-                    or type(maximum) == "number") then
-                    -- The native bar receives potentially secret max health.
-                    -- Lua never compares or formats that value.
-                    local scaled = pcall(row.damageMarker.SetMinMaxValues,
-                        row.damageMarker, 0, maximum)
-                    local baneScaled = pcall(row.baneMarker.SetMinMaxValues,
-                        row.baneMarker, 0, maximum)
-                    local siphonScaled = pcall(row.siphonMarker.SetMinMaxValues,
-                        row.siphonMarker, 0, maximum)
-                    local immolateScaled = pcall(row.immolateMarker.SetMinMaxValues,
-                        row.immolateMarker, 0, maximum)
-                    if scaled and baneScaled and siphonScaled and immolateScaled then
-                        -- Each native fill represents only its own spell.
-                        -- The bars are anchored end to end at build time.
-                        pcall(row.immolateMarker.SetValue, row.immolateMarker,
-                            immolate)
-                        pcall(row.siphonMarker.SetValue, row.siphonMarker,
-                            siphon)
-                        pcall(row.baneMarker.SetValue, row.baneMarker,
-                            bane)
-                        pcall(row.damageMarker.SetValue, row.damageMarker,
-                            corruption)
-                        if row.damageEdge then
-                            pcall(row.damageEdge.SetAlpha, row.damageEdge, 1)
-                        end
-                        if row.portraitCover and row.portraitWarning
-                            and row.portraitCoverReady
-                            and row.portraitWarningReady then
-                            local healthOK, health = pcall(UnitHealth, row.unit)
-                            if healthOK then
-                                local rangeOK = pcall(
-                                    row.portraitCover.SetMinMaxValues,
-                                    row.portraitCover, total - 1, total)
-                                local valueOK = rangeOK and pcall(
-                                    row.portraitCover.SetValue,
-                                    row.portraitCover, health)
-                                if valueOK then
-                                    local pulse = 0.25 + 0.7 *
-                                        (0.5 + 0.5 * math.sin(now * 9))
-                                    pcall(row.portraitWarning.SetAlpha,
-                                        row.portraitWarning, pulse)
-                                else
-                                    pcall(row.portraitWarning.SetAlpha,
-                                        row.portraitWarning, 0)
-                                end
+                if row.markerRangeGuid ~= guid then
+                    if SetMarkerRanges(row) then row.markerRangeGuid = guid end
+                end
+                if row.markerRangeGuid == guid then
+                    -- Each native fill represents only its own spell.
+                    -- The bars are anchored end to end at build time.
+                    pcall(row.immolateMarker.SetValue, row.immolateMarker,
+                        immolate)
+                    pcall(row.siphonMarker.SetValue, row.siphonMarker,
+                        siphon)
+                    pcall(row.baneMarker.SetValue, row.baneMarker,
+                        bane)
+                    pcall(row.damageMarker.SetValue, row.damageMarker,
+                        corruption)
+                    if row.damageEdge then
+                        pcall(row.damageEdge.SetAlpha, row.damageEdge, 1)
+                    end
+                    if row.portraitCover and row.portraitWarning
+                        and row.portraitCoverReady
+                        and row.portraitWarningReady then
+                        local healthOK, health = pcall(UnitHealth, row.unit)
+                        if healthOK then
+                            local rangeOK = pcall(
+                                row.portraitCover.SetMinMaxValues,
+                                row.portraitCover, total - 1, total)
+                            local valueOK = rangeOK and pcall(
+                                row.portraitCover.SetValue,
+                                row.portraitCover, health)
+                            if valueOK then
+                                local pulse = 0.25 + 0.7 *
+                                    (0.5 + 0.5 * math.sin(now * 9))
+                                pcall(row.portraitWarning.SetAlpha,
+                                    row.portraitWarning, pulse)
                             else
                                 pcall(row.portraitWarning.SetAlpha,
                                     row.portraitWarning, 0)
                             end
+                        else
+                            pcall(row.portraitWarning.SetAlpha,
+                                row.portraitWarning, 0)
                         end
-                    else
-                        Clear(row)
                     end
                 else
                     Clear(row)
@@ -392,6 +400,7 @@ function WarlockHudMultiTargetDamage.New(getRows, readableGuid, countUpdate)
     end
 
     local function Hit(unit, action, flag, amount, school)
+        if not next(casts) and not next(curses) then return end
         if not (issecretvalue and (issecretvalue(action)
                 or issecretvalue(flag)))
             and (action == "EVADE" or flag == "EVADE") then

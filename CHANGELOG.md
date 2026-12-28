@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.4
+
+- Reduced Multi-Target DoTs processing during health updates, target swaps, and crowded fights. Idle damage tracking skips row scans, and last-seen targets reuse damage estimates.
+
 ## v1.3.3
 
 - Fixed false Demon Armor reminders on German clients and improved localized detection for Soul Link, pet cooldowns, Demonic Brand, group buffs, consumables, and assigned Soulstones.

@@ -331,6 +331,27 @@ assert(firstContainer.children[6].point[4] + firstContainer.children[6].width
 profile.mainOrder = {'corruption', 'immolate', 'bane', 'curse', 'drain', 'siphonlife', 'demonicbrand'}
 assert(WarlockHudMultiTarget.Refresh() == true)
 assert(firstContainer.children[1].point[4] < 335) -- reordered spell moves into the first slot
+do
+    local originalIpairs = ipairs
+    local walks = 0
+    ipairs = function(list)
+        walks = walks + 1
+        return originalIpairs(list)
+    end
+    eventFrame.scripts.OnEvent(nil, 'NAME_PLATE_UNIT_ADDED', 'nameplate17')
+    eventFrame.scripts.OnEvent(nil, 'NAME_PLATE_UNIT_REMOVED', 'nameplate80')
+    eventFrame.scripts.OnEvent(nil, 'UNIT_PORTRAIT_UPDATE', 'nameplate80')
+    eventFrame.scripts.OnEvent(nil, 'UNIT_THREAT_LIST_UPDATE', 'nameplate17')
+    eventFrame.scripts.OnEvent(nil, 'UNIT_THREAT_SITUATION_UPDATE', 'nameplate80')
+    ipairs = originalIpairs
+    assert(walks == 0, 'untracked plate event walked a list')
+    plates.nameplate16, dots.nameplate16 = 'Boundary Mob', 172
+    FireEvent('NAME_PLATE_UNIT_ADDED', 'nameplate16')
+    assert(Display(16).mtdRow.present)
+    plates.nameplate16, dots.nameplate16 = nil, nil
+    FireEvent('NAME_PLATE_UNIT_REMOVED', 'nameplate16')
+    assert(not Display(16).mtdRow.present)
+end
 plates.nameplate2 = 'First Mob'
 raidMarkers.nameplate2 = 8
 FireEvent('NAME_PLATE_UNIT_ADDED', 'nameplate2')
@@ -421,10 +442,15 @@ assert(trace[#trace]:find('total 0.0%', 1, true))
 chat = {}
 health.nameplate2 = 45
 maximum.nameplate2 = 150
+guids.nameplate2 = 'Creature-health-test'
+FireEvent('UNIT_FLAGS', 'nameplate2')
+local healthAuraChecks = auraChecks
 FireEvent('UNIT_HEALTH', 'nameplate2')
 assert(name.text == 'First Mob')
 assert(healthText.text == '45 30%')
 assert(bar.value == 45 and bar.maximum == 150)
+assert(auraChecks == healthAuraChecks, 'stable health update repeated aura checks')
+guids.nameplate2 = nil
 assert(portraitCalls == firstPortraitCalls)
 WarlockHudMultiTarget.Debug()
 assert(trace[#trace]:find('nameplate2 = First Mob; relevant=true', 1, true))
