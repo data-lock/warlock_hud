@@ -56,6 +56,7 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         row.eligible = false
         row.relevant = false
         row.damageTotal = nil
+        row.markerRangeGuid = nil
         row.lastGuid = nil
         row.snapshotHealth = nil
         row.snapshotMaximum = nil
@@ -357,18 +358,16 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
                 return
             end
         end
-        local threat, dot = GroupThreat(unit), OwnDot(unit)
-        local targetingGroup = TargetsGroup(unit) or TargetedByGroup(unit)
         local guid = ReadableGuid(unit)
         if guid ~= row.damageGuid then row.damageTotal = nil end
-        local tracked = guid ~= "unavailable" and hasTrackedDamage
-            and hasTrackedDamage(guid)
         -- A row confirmed before combat stays visible while DoT evidence is
         -- restricted. New rows from every token need engagement confirmation;
         -- a group member merely selecting an idle mob is not enough.
-        local retainConfirmed = row.eligible and InCombatLockdown() and dot == nil
-        if threat ~= true and dot ~= true and not targetingGroup and not tracked
-            and not retainConfirmed then
+        local engaged = (row.eligible and InCombatLockdown())
+            or (guid ~= "unavailable" and hasTrackedDamage and hasTrackedDamage(guid))
+            or GroupThreat(unit) == true or OwnDot(unit) == true
+            or TargetsGroup(unit) or TargetedByGroup(unit)
+        if not engaged then
             ClearIdentity(row)
             return
         end
@@ -431,6 +430,21 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
             or showIcons and 0.5 or 0)
     end
 
+    local function RefreshHealth(row)
+        if not row.present or not row.lastGuid or ReadableGuid(row.unit) ~= row.lastGuid then
+            return false
+        end
+        local ok, dead = pcall(UnitIsDeadOrGhost, row.unit)
+        if not ok or not Plain(dead) or dead then return false end
+        local named, name = pcall(UnitName, row.unit)
+        if not named then return false end
+        UpdateHealth(row, name)
+        if rememberSeen and Plain(name) and type(name) == "string" then
+            rememberSeen(row.lastGuid, name, row)
+        end
+        return true
+    end
+
     local function NormalizeRows()
         local seen, accepted, count = {}, {}, 0
         local hasLiveNameplate = false
@@ -491,6 +505,7 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         MarkerProbeResult = MarkerProbeResult,
         ReadableGuid = ReadableGuid,
         RaidMarkerFor = RaidMarkerFor,
+        RefreshHealth = RefreshHealth,
         UpdateIdentity = UpdateIdentity,
         NormalizeRows = NormalizeRows,
     }

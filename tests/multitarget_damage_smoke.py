@@ -12,6 +12,7 @@ issecretvalue = function() return false end
 WarlockHudEffects = { Spells = {
     { name = 'Corruption', ids = { 6223 } },
     { name = 'Bane of Agony', ids = { 1014 } },
+    { name = 'Curse of the Elements', ids = { 1490 } },
 } }
 C_Spell = { GetSpellDescription = function(id)
     if id == 6223 then return 'Deals 223 Shadow damage over 18 sec' end
@@ -43,15 +44,40 @@ assert(WarlockHudMultiTargetIdentity.FormatNumber(9000) == '9.00k')
 assert(WarlockHudMultiTargetIdentity.FormatNumber(10000) == '10.00k')
 assert(WarlockHudMultiTargetIdentity.FormatNumber(1000000) == '1.00M')
 assert(WarlockHudMultiTargetIdentity.FormatNumber(691) == '691')
-local damage = WarlockHudMultiTargetDamage.New(function() return { row } end,
-    function() return 'mob' end)
+local rowPasses, guidReads = 0, 0
+local damage = WarlockHudMultiTargetDamage.New(function()
+    rowPasses = rowPasses + 1
+    return { row }
+end,
+    function()
+        guidReads = guidReads + 1
+        return 'mob'
+    end)
+local beforeHit = guidReads
+driver.OnEvent(nil, 'UNIT_COMBAT', 'nameplate1', 'WOUND', '', 80, 32)
+driver.OnEvent(nil, 'UNIT_COMBAT', 'nameplate1', 'EVADE', '', 0, 0)
+assert(guidReads == beforeHit, 'idle combat event read a GUID')
+driver.OnEvent(nil, 'UNIT_SPELLCAST_SUCCEEDED', 'player', nil, 1490)
+assert(damage.EstimatesForGuid('mob')['Curse of the Elements'] == 1)
+driver.OnEvent(nil, 'UNIT_COMBAT', 'nameplate1', 'EVADE', '', 0, 0)
+assert(damage.EstimatesForGuid('mob')['Curse of the Elements'] == 0)
 damage.SetDebugEnabled(true)
 driver.OnEvent(nil, 'UNIT_SPELLCAST_SUCCEEDED', 'player', nil, 6223)
 damage.Update()
 assert(math.abs(row.damageMarker.value - 223) < 0.01)
 assert(row.healthText.text == '691 100% (DoT 223)')
+local rangeWrites = 0
+local setRange = row.damageMarker.SetMinMaxValues
+row.damageMarker.SetMinMaxValues = function(...)
+    rangeWrites = rangeWrites + 1
+    return setRange(...)
+end
 now = 5
 damage.Update()
+assert(rangeWrites == 0, 'unchanged target rescaled damage markers')
+row.markerRangeGuid = nil
+damage.Update()
+assert(rangeWrites == 1, 'invalidated marker range was not restored')
 assert(math.abs(row.damageMarker.value - 223 * 4 / 6) < 0.01,
     'an unmatched first tick must not discard Corruption')
 assert(row.healthText.text == '691 100% (DoT 149)')
@@ -83,9 +109,16 @@ assert(writes == 1 and row.damageMarker.value > 0)
 now = 400
 driver.OnUpdate(nil, 0.2)
 assert(row.damageMarker.value == 0)
+assert(row.healthText.text == '691 100%')
+local cleanupPass = rowPasses
 local clearedWrites = writes
 driver.OnUpdate(nil, 0.2)
 assert(writes == clearedWrites, 'idle row repeatedly cleared its markers')
+
+assert(rowPasses == cleanupPass, 'idle timer walked the rows after cleanup')
+driver.OnEvent(nil, 'UNIT_SPELLCAST_SUCCEEDED', 'player', nil, 6223)
+driver.OnUpdate(nil, 0.2)
+assert(rowPasses == cleanupPass + 1 and row.damageMarker.value == 223)
 
 -- Each visible mob owns a separate warning and native cover. A cast on one
 -- nameplate must not change the other nameplates' warning state.

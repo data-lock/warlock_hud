@@ -20,7 +20,7 @@ SOURCE_UNITS[#SOURCE_UNITS + 1] = "target"
 for i = 1, 4 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "raid" .. i .. "target" end
 local tracked = {}
-for _, unit in ipairs(SOURCE_UNITS) do tracked[unit] = true end
+for index, unit in ipairs(SOURCE_UNITS) do tracked[unit] = index end
 local LIVE_UNITS = #SOURCE_UNITS
 for i = 1, ROWS do SOURCE_UNITS[#SOURCE_UNITS + 1] = "ghost" .. i end
 local ICON_SIZE = 20
@@ -202,7 +202,12 @@ damage = WarlockHudMultiTargetDamage.New(function() return rows end,
         if perf then perf.damage = perf.damage + 1 end
     end)
 
+local ghostsDisplayed = false
 local function UpdateGhostRows()
+    local trackGhosts = InCombatLockdown() and next(lastSeen)
+        and Profile().multiDotDamageEnabled ~= false
+    if not trackGhosts and not ghostsDisplayed then return false end
+    ghostsDisplayed = false
     local ghostRows, liveGuids, liveCount = {}, {}, 0
     local changed = false
     for _, row in ipairs(rows) do
@@ -221,17 +226,19 @@ local function UpdateGhostRows()
         end
     end
     local candidates = {}
-    if InCombatLockdown() and Profile().multiDotDamageEnabled ~= false then
+    if trackGhosts then
         for guid, seen in pairs(lastSeen) do
-            local remaining = damage.RemainingForGuid(guid)
-            if remaining <= 0 and not liveGuids[guid] then
-                lastSeen[guid] = nil
-            elseif remaining > 0 and not liveGuids[guid] then
-                candidates[#candidates + 1] = {
-                    guid = guid, name = seen.name, seen = seen.seen,
-                    remaining = remaining, health = seen.health,
-                    maximum = seen.maximum, percent = seen.percent,
-                    portrait = seen.portrait }
+            if not liveGuids[guid] then
+                local estimates, remaining = damage.EstimatesForGuid(guid)
+                if remaining <= 0 then
+                    lastSeen[guid] = nil
+                else
+                    candidates[#candidates + 1] = {
+                        guid = guid, name = seen.name, seen = seen.seen,
+                        remaining = remaining, estimates = estimates, health = seen.health,
+                        maximum = seen.maximum, percent = seen.percent,
+                        portrait = seen.portrait }
+                end
             end
         end
     end
@@ -242,6 +249,7 @@ local function UpdateGhostRows()
     for i, row in ipairs(ghostRows) do
         local ghost = i <= ROWS - liveCount and candidates[i]
         if ghost then
+            ghostsDisplayed = true
             if row.ghostGuid ~= ghost.guid or not row.present then changed = true end
             row.ghostGuid = ghost.guid
             row.present = true
@@ -267,7 +275,7 @@ local function UpdateGhostRows()
                 row.healthText:SetText("DoT " .. dotLabel .. " (last seen)")
             end
             row.icons:SetAlpha(Profile().multiDotShowIcons == false and 0 or 0.65)
-            local estimates = damage.EstimatesForGuid(ghost.guid)
+            local estimates = ghost.estimates
             local byKey = {
                 corruption = estimates["Corruption"] or 0,
                 bane = estimates["Bane of Agony"] or 0,
@@ -338,12 +346,10 @@ local function UpdateRowLayout()
 end
 
 
-local function RefreshSourceAuras(unit)
-    for _, row in ipairs(rows) do
-        if row.unit == unit and row.auras and row.auras.UpdateAllAuras then
-            pcall(row.auras.UpdateAllAuras, row.auras)
-            break
-        end
+local function RefreshTargetSource(row)
+    row.lastGuid = nil
+    if row.auras and row.auras.UpdateAllAuras then
+        pcall(row.auras.UpdateAllAuras, row.auras)
     end
 end
 
@@ -1091,10 +1097,14 @@ local refreshQueued = false
 local refreshAllIdentities = false
 local refreshIdentityUnits = {}
 
-local function QueueRefresh(unit)
+local function QueueRefresh(unit, healthOnly)
     refreshQueued = true
     if type(unit) == "string" then
-        refreshIdentityUnits[unit] = true
+        if not healthOnly then
+            refreshIdentityUnits[unit] = "identity"
+        elseif not refreshIdentityUnits[unit] then
+            refreshIdentityUnits[unit] = "health"
+        end
     else
         refreshAllIdentities = true
     end
@@ -1122,18 +1132,21 @@ local function FlushQueuedRefresh()
     if not refreshQueued or not built then return end
     refreshQueued = false
     refreshElapsed = 0
-    if refreshAllIdentities then
+    local reconcile = refreshAllIdentities
+    if reconcile then
         if perf then perf.full = perf.full + 1 end
         for _, row in ipairs(rows) do UpdateIdentity(row) end
     else
-        for _, row in ipairs(rows) do
-            if refreshIdentityUnits[row.unit] then UpdateIdentity(row) end
+        for unit, kind in pairs(refreshIdentityUnits) do
+            local row = rows[tracked[unit]]
+            if row and (kind ~= "health" or not identity.RefreshHealth(row)) then
+                UpdateIdentity(row)
+                reconcile = true
+            end
         end
     end
-    refreshAllIdentities = false
-    for unit in pairs(refreshIdentityUnits) do
-        refreshIdentityUnits[unit] = nil
-    end
+    ClearQueuedRefresh()
+    if not reconcile then return end
     NormalizeRows()
     SyncExpiry()
     UpdateGhostRows()
@@ -1153,6 +1166,15 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, unit)
+    local plateEvent = event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED"
+    local threatEvent = event == "UNIT_THREAT_LIST_UPDATE" or event == "UNIT_THREAT_SITUATION_UPDATE"
+    if plateEvent then
+        local index = Plain(unit) and tracked[unit]
+        if not index or index > ROWS then return end
+    elseif threatEvent and Plain(unit) and type(unit) == "string"
+        and not tracked[unit] and unit:match("^nameplate%d+$") then
+        return
+    end
     if event == "PLAYER_ENTERING_WORLD" then
         expiryByGUID = {}
         SyncExpiry()
@@ -1169,11 +1191,9 @@ events:SetScript("OnEvent", function(_, event, unit)
             or unit:match("^party%d") or unit:match("^partypet%d")) then
         return
     end
-    if event == "UNIT_THREAT_LIST_UPDATE"
-        or event == "UNIT_THREAT_SITUATION_UPDATE"
+    if threatEvent
         or event == "PLAYER_TARGET_CHANGED"
-        or event == "NAME_PLATE_UNIT_ADDED"
-        or event == "NAME_PLATE_UNIT_REMOVED"
+        or plateEvent
         or event == "UNIT_TARGET" or event == "GROUP_ROSTER_UPDATE" then
         probe.ThreatEvent(event)
     end
@@ -1197,32 +1217,24 @@ events:SetScript("OnEvent", function(_, event, unit)
         UpdateStatus()
         ReflowRows()
         ClearQueuedRefresh()
-    elseif event == "UNIT_PORTRAIT_UPDATE" or event == "PORTRAITS_UPDATED" then
-        if event == "PORTRAITS_UPDATED" then
-            for _, row in ipairs(rows) do UpdatePortrait(row) end
-        elseif Plain(unit) and type(unit) == "string" then
-            for _, row in ipairs(rows) do
-                if row.unit == unit then UpdatePortrait(row); break end
-            end
-        end
-    elseif event == "NAME_PLATE_UNIT_REMOVED" or event == "NAME_PLATE_UNIT_ADDED" then
-        if not Plain(unit) then return end
-        for _, row in ipairs(rows) do
-            if row.unit == unit then
-                -- A newly assigned token may refer to a different mob.
-                HideExpiry(row)
-                ClearIdentity(row)
-                damage.Clear(row)
-                -- The token may now denote another creature. Ask Blizzard's
-                -- container to discard any aura display from its old occupant.
-                if row.auras and row.auras.UpdateAllAuras then
-                    local refreshed = pcall(row.auras.UpdateAllAuras, row.auras)
-                    if not refreshed and not auraWarning then
-                        auraWarning = true
-                        print("Warlock HUD: Multi-Target native aura refresh was blocked; report this with /whub debug.")
-                    end
-                end
-                break
+    elseif event == "PORTRAITS_UPDATED" then
+        for _, row in ipairs(rows) do UpdatePortrait(row) end
+    elseif event == "UNIT_PORTRAIT_UPDATE" then
+        local index = Plain(unit) and tracked[unit]
+        if index then UpdatePortrait(rows[index]) end
+    elseif plateEvent then
+        local row = rows[tracked[unit]]
+        -- A newly assigned token may refer to a different mob.
+        HideExpiry(row)
+        ClearIdentity(row)
+        damage.Clear(row)
+        -- The token may now denote another creature. Ask Blizzard's
+        -- container to discard any aura display from its old occupant.
+        if row.auras and row.auras.UpdateAllAuras then
+            local refreshed = pcall(row.auras.UpdateAllAuras, row.auras)
+            if not refreshed and not auraWarning then
+                auraWarning = true
+                print("Warlock HUD: Multi-Target native aura refresh was blocked; report this with /whub debug.")
             end
         end
         QueueRefresh(unit)
@@ -1234,26 +1246,22 @@ events:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_AURA" or event == "UNIT_HEALTH"
             or event == "UNIT_MAXHEALTH" or event == "UNIT_FLAGS" then
             if Plain(unit) and type(unit) == "string" and tracked[unit] then
-                QueueRefresh(unit)
+                if event == "UNIT_MAXHEALTH" then rows[tracked[unit]].markerRangeGuid = nil end
+                QueueRefresh(unit, event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH")
             end
             return
         end
         if event == "PLAYER_TARGET_CHANGED" then
-            for _, row in ipairs(rows) do
-                if row.unit == "target" then row.lastGuid = nil; break end
-            end
-            RefreshSourceAuras("target")
+            RefreshTargetSource(rows[tracked.target])
         elseif event == "UNIT_TARGET" and Plain(unit) and type(unit) == "string" then
             local changedTarget = unit .. "target"
-            if not tracked[changedTarget] then
+            local index = tracked[changedTarget]
+            if not index then
                 if tracked[unit] then QueueRefresh(unit) end
                 return
             end
             -- A group member switching targets can change engagement on both mobs.
-            for _, row in ipairs(rows) do
-                if row.unit == changedTarget then row.lastGuid = nil; break end
-            end
-            RefreshSourceAuras(unit .. "target")
+            RefreshTargetSource(rows[index])
         end
         if event ~= "UNIT_TARGET" and Plain(unit) and type(unit) == "string"
             and unit:match("^nameplate%d+$") then
