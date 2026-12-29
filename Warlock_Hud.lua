@@ -2655,7 +2655,9 @@ local function Build()
                         button:SetIcon(auraIcon)
 
                         local glow = CreateFrame("Frame", nil, button)
-                        glow:SetSize(PROC_ICON_SIZE + 20, PROC_ICON_SIZE + 20)
+                        -- Preserve the original 52px glow on the default 32px icon.
+                        local glowSize = PROC_ICON_SIZE * (52 / 32)
+                        glow:SetSize(glowSize, glowSize)
                         glow:SetPoint("CENTER", button, "CENTER")
                         local glowTexture = glow:CreateTexture(nil, "OVERLAY")
                         glowTexture:SetAllPoints(glow)
