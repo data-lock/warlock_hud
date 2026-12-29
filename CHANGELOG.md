@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.5
+
+- Proc glows now scale proportionally with the Proc icon size setting.
+
 ## v1.3.4
 
 - Reduced Multi-Target DoTs processing during health updates, target swaps, and crowded fights. Idle damage tracking skips row scans, and last-seen targets reuse damage estimates.
