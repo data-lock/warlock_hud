@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.6
+
+- Added Shadowburn to Target DoTs. Its countdown shows the eight-second window to regain a Soul Shard if the target dies and grants experience or honor.
+- Fixed the Spell Damage Elixir reminder showing Greater Arcane Elixir as missing while its buff is active.
+
 ## v1.3.5
 
 - Proc glows now scale proportionally with the Proc icon size setting.

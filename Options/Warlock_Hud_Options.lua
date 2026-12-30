@@ -10,7 +10,7 @@ local NUMERIC_DEFAULTS = {
 local LABELS = {
     corruption = "Corruption", bane = "Banes", curse = "Curses", drain = "Drains",
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
-    improvedshadowbolt = "Improved Shadow Bolt",
+    improvedshadowbolt = "Improved Shadow Bolt", shadowburn = "Shadowburn",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
     banish = "Banish",
     conflagrate = "Conflagrate",
@@ -53,6 +53,7 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     demon = "Missing Demon" }
 
 local ICON_HELP = {
+    shadowburn = "Tracks the 8-second window to regain a Soul Shard if the target dies.",
     corruption = "Target DoT. Shows its active aura countdown.",
     immolate = "Target DoT. Shows its active aura countdown.",
     bane = "Banes share one Target DoTs icon slot. Choose its idle image on Tracked Auras.",
@@ -319,7 +320,7 @@ local function IconForKey(key)
         thorns = 467, breath = 5697,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
         shadowandflame_shadow = 1293816, shadowandflame_flame = 426311,
-        improvedshadowbolt = 17794,
+        improvedshadowbolt = 17794, shadowburn = 17877,
     }
     local itemIDs = {
         owl = 250337, wickedregen = 250336, greaterfortitude = 250335,
