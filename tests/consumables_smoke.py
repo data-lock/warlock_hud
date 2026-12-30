@@ -93,6 +93,17 @@ assert(consumeState.coatingCooldown.shown == true)
 assert(consumeState.coatingCooldown.duration == 7200)
 assert(math.abs(consumeState.coatingCooldown.start + 228.737) < 0.001)
 assert(consumeState.coatingExpiresAt == 6971.263)
+consumeState.shadowOilTexture = 'shadow-oil-icon'
+C_Item.GetWeaponEnchantInfo = function()
+    return { { hasEnchant=true, enchantID=25, timeLeft=600000 } }
+end
+UpdateConsumableGlowsForTest()
+assert(consumeState.coating == 'shadowoil' and consumeState.oilIcon.texture == 'shadow-oil-icon')
+assert(consumeState.glows.wizardoil.applied and consumeState.coatingCooldown.duration == 1800)
+for _, manaOil in ipairs({2624, 2625, 2629}) do
+    C_Item.GetWeaponEnchantInfo = function() return { { hasEnchant=true, enchantID=manaOil } } end
+    assert(ReadWeaponCoatingForTest() == false)
+end
 consumeState.spellstoneEnchantIDs = { [9998] = true }
 for _, sample in ipairs({ {2628, 1800}, {9998, 7200} }) do
     C_Item.GetWeaponEnchantInfo = function()

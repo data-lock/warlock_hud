@@ -364,17 +364,17 @@ local function BuildRows()
         elseif mode == "missing" then coating, coatingMs = false, nil end
     end
     local coatingSnap
-    if coating == "oil" or coating == "spellstone" or coating == "firestone" then
+    local coatingName = WarlockHudPlayerEffects.CoatingNames[coating]
+    if coatingName then
         coatingSnap = { known = true, aura = { active = true,
-            name = coating == "oil" and "Wizard Oil" or coating == "spellstone"
-                and "Spellstone" or "Firestone",
+            name = coatingName,
             icon = ICON.coating, remaining = type(coatingMs) == "number"
                 and coatingMs / 1000 or nil } }
     elseif coating == false then coatingSnap = { known = true, active = false }
     else coatingSnap = { known = false } end
     Add("consumables", "weaponCoating", "Weapon Coating", coatingSnap,
         required.weaponCoating, nil, ICON.coating,
-        "Wizard Oil and weapon stones are detected by the existing enchant reader.")
+        "Wizard Oil, Shadow Oil, and weapon stones are detected by the existing enchant reader.")
 
     Add("warlock", "armor", "Demon Armor / Skin", Observe("armor"), required.armor,
         nil, ICON.armor)

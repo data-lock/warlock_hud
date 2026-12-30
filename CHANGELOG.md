@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.7
+
+- The Weapon Buff reminder and Ready Check now recognize Shadow Oil. The HUD shows its icon with a duration swipe when the client provides the remaining time.
+
 ## v1.3.6
 
 - Added Shadowburn to Target DoTs. Its countdown shows the eight-second window to regain a Soul Shard if the target dies and grants experience or honor.

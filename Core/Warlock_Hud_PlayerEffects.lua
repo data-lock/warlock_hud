@@ -160,6 +160,9 @@ WarlockHudPlayerEffects = {
             names = { "Elixir of the Whale" },
             ids = { [1250797] = true }, itemID = 250348 },
     },
+    CoatingNames = { oil = "Wizard Oil", shadowoil = "Shadow Oil",
+        firestone = "Firestone", spellstone = "Spellstone" },
+    ShadowOilEnchantID = 25,
     OilEnchantIDs = { [2623] = true, [2626] = true,
         [2627] = true, [2628] = true },
     -- Classic and Forever weapon-enchant IDs for Firestone ranks 1-5 and
