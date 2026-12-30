@@ -40,7 +40,18 @@ consumeState.coatingCooldown = {
 """)
 lua.execute(source[effect_start:effect_end] + "\nReadConsumableEffectForTest = ReadConsumableEffect")
 lua.execute(source[start:end] + "\nReadWeaponCoatingForTest = ReadWeaponCoating\nUpdateConsumableGlowsForTest = UpdateConsumableGlows")
+lua.execute(Path("Core/Warlock_Hud_PlayerEffects.lua").read_text(encoding="utf-8"))
 lua.execute("""
+local arcane
+for _, effect in ipairs(WarlockHudPlayerEffects.Consumables) do
+    if effect.key == "spelldamage" then arcane = effect end
+end
+for _, activeID in ipairs({1250971, 11390, 17539}) do
+    C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+        if id == activeID then return { spellId = id } end
+    end
+    assert(ReadConsumableEffectForTest(arcane) == true)
+end
 local flask = { ids = { [17628] = true }, names = { 'Supreme Power' } }
 C_UnitAuras.GetPlayerAuraBySpellID = function() return { spellId = 17628 } end
 assert(ReadConsumableEffectForTest(flask) == true)

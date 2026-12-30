@@ -14,10 +14,10 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     Text(spells, "Yellow warns before estimated expiry. Red means the tracked target slot is empty after a cast.",
         20, -69, "GameFontHighlightSmall")
     local spellGroups = {
-        { title = "Core Effects", x = 20, y = -90,
+        { title = "Core Effects", x = 20, y = -90, spacing = 24,
             contains = function(spell)
                 return spell.slot == 1 or spell.slot == 5 or spell.slot == 6
-                    or spell.slot == 7 or spell.slot == 8
+                    or spell.slot == 7 or spell.slot == 8 or spell.slot == 9
             end },
         { title = "Banes", x = 20, y = -265, spacing = 28,
             contains = function(spell) return spell.slot == 2 end },
@@ -92,6 +92,8 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             return "Curses share one Target DoTs icon slot. Enable this aura to make it eligible."
         elseif spell.slot == 4 then
             return "Drains share one Target DoTs icon slot. Enable this aura to make it eligible."
+        elseif spell.name == "Shadowburn" then
+            return "Tracks the 8-second Shadowburn debuff. If the target dies during this window and grants experience or honor, you gain a Soul Shard."
         elseif spell.talentEffect then
             if spell.name == "Improved Shadow Bolt" then
                 return "Tracks Shadow Vulnerability for 12 seconds after a critical Shadow Bolt when Improved Shadow Bolt is talented."
