@@ -941,7 +941,7 @@ local function ReadWeaponCoating()
         return nil
     end
     local ok, status, remainingMs = pcall(function()
-        local oilFound, oilRemaining = false, nil
+        local oilType, oilRemaining = false, nil
         local slots = { 0, 1, 2 }
         for _, slot in ipairs(slots) do
             local enchants = C_Item.GetWeaponEnchantInfo(slot)
@@ -975,13 +975,17 @@ local function ReadWeaponCoating()
                         and consumeState.spellstoneEnchantIDs[id]) then
                         return "spellstone", timeLeft
                     end
-                    if consumeState.oilEnchantIDs[id] then
-                        oilFound, oilRemaining = true, oilRemaining or timeLeft
+                    if not oilType then
+                        if id == WarlockHudPlayerEffects.ShadowOilEnchantID then
+                            oilType, oilRemaining = "shadowoil", timeLeft
+                        elseif consumeState.oilEnchantIDs[id] then
+                            oilType, oilRemaining = "oil", timeLeft
+                        end
                     end
                 end
             end
         end
-        return oilFound and "oil" or false, oilRemaining
+        return oilType, oilRemaining
     end)
     if not ok or (issecretvalue and issecretvalue(status)) then return nil end
     if issecretvalue and issecretvalue(remainingMs) then remainingMs = nil end
@@ -1003,8 +1007,7 @@ local function UpdateConsumableGlows()
     local oilGlow = consumeState.glows.wizardoil
     if oilGlow then
         local coating, remainingMs = ReadWeaponCoating()
-        local coatingActive = coating == "firestone" or coating == "spellstone"
-            or coating == "oil"
+        local coatingActive = WarlockHudPlayerEffects.CoatingNames[coating] ~= nil
         local coatingStatus
         if coatingActive then coatingStatus = true
         elseif coating == false then coatingStatus = false end
@@ -1014,12 +1017,13 @@ local function UpdateConsumableGlows()
             consumeState.coating = coating
             local texture = coating == "firestone" and consumeState.firestoneTexture
                 or coating == "spellstone" and consumeState.spellstoneTexture
+                or coating == "shadowoil" and consumeState.shadowOilTexture
                 or consumeState.oilTexture
             consumeState.oilIcon:SetTexture(texture)
             if coatingActive and type(remainingMs) == "number"
                 and remainingMs > 0 and consumeState.coatingCooldown then
                 local seconds = remainingMs / 1000
-                local duration = math.max(seconds, coating == "oil" and 1800 or 7200)
+                local duration = math.max(seconds, (coating == "oil" or coating == "shadowoil") and 1800 or 7200)
                 local now = GetTime()
                 consumeState.coatingExpiresAt = now + seconds
                 local shown = pcall(consumeState.coatingCooldown.SetCooldown,
@@ -2514,11 +2518,9 @@ local function Build()
         oilHolder:EnableMouse(true)
         oilHolder:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            local coatingNames = {
-                firestone = "Firestone", spellstone = "Spellstone", oil = "Wizard Oil",
-            }
+            local coatingNames = WarlockHudPlayerEffects.CoatingNames
             GameTooltip:SetText(coatingNames[consumeState.coating] or "Weapon Buff")
-            GameTooltip:AddLine("Tracks Wizard Oil, Firestone, or Spellstone on your weapon.",
+            GameTooltip:AddLine("Tracks Wizard Oil, Shadow Oil, Firestone, or Spellstone on your weapon.",
                 1, 1, 1, true)
             if coatingNames[consumeState.coating] then
                 if consumeState.coatingExpiresAt then
@@ -2546,6 +2548,8 @@ local function Build()
             or "Interface\\Icons\\INV_Potion_104")
         consumeState.oilIcon = oilIcon
         consumeState.oilTexture = oilIcon:GetTexture()
+        consumeState.shadowOilTexture = C_Item and C_Item.GetItemIconByID
+            and C_Item.GetItemIconByID(3824) or "Interface\\Icons\\INV_Potion_23"
         consumeState.firestoneTexture = 134085
         consumeState.spellstoneTexture = C_Item and C_Item.GetItemIconByID
             and C_Item.GetItemIconByID(5522) or 136121
