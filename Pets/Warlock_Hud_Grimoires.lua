@@ -156,19 +156,23 @@ local function MerchantName(index)
     end
 end
 
+local function IsReadableVendorName(name)
+    return not (issecretvalue and issecretvalue(name))
+        and type(name) == "string" and name ~= ""
+end
+
 local function MerchantHasGrimoires()
     if merchantHasGrimoires ~= nil then return merchantHasGrimoires end
     local vendorName
     if MerchantNameText and MerchantNameText.GetText then
         vendorName = MerchantNameText:GetText()
     end
-    if type(vendorName) ~= "string" or vendorName == "" then
+    if not IsReadableVendorName(vendorName) then
         local ok, name = pcall(UnitName, "npc")
         if ok then vendorName = name end
     end
-    if type(vendorName) ~= "string" or vendorName == "" then return nil end
-    merchantHasGrimoires = type(vendorName) == "string"
-        and grimoireVendorNames[vendorName] == true or false
+    if not IsReadableVendorName(vendorName) then return nil end
+    merchantHasGrimoires = grimoireVendorNames[vendorName] == true
     return merchantHasGrimoires
 end
 
@@ -579,7 +583,7 @@ local function HookMerchant()
     end
     if GameTooltip and GameTooltip.SetMerchantItem then
         hooksecurefunc(GameTooltip, "SetMerchantItem", function(self, index)
-            if MerchantHasGrimoires() == false then return end
+            if MerchantHasGrimoires() ~= true then return end
             local state, family, spell, rank, familyKey = KnownState(index)
             if state == "known" then
                 self:AddLine("Already known by your " .. family .. ".",

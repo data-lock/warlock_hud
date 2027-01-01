@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.8
+
+- Fixed a Lua error when hovering over merchant items while the client restricts access to the vendor name. Grimoire tooltips now wait until the vendor can be identified.
+
 ## v1.3.7
 
 - The Weapon Buff reminder and Ready Check now recognize Shadow Oil. The HUD shows its icon with a duration swipe when the client provides the remaining time.
